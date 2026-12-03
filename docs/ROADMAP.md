@@ -40,6 +40,7 @@ Objetivo: no depender de Exportify y aplicar el orden directamente.
 - [x] Límite diario de cambios en Spotify y seguir otro día
 - [x] Aviso de fechas sin verificar al ordenar
 - [x] Versiones dudosas (directo, remix, recopilatorio, reedición)
+- [x] Crear lista por géneros (familias y subgéneros) y años, desde las listas que elijas (v1.4.0)
 - [x] Sugerir lista de género (por artista / géneros de Spotify) y de época, con botón añadir
 - [x] Historial de cambios con deshacer
 

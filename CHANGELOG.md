@@ -1,5 +1,16 @@
 # Cambios
 
+## v1.4.0 — 2026-12-03
+
+- **Crear lista** (pestaña nueva): haz una lista con tus canciones eligiendo de qué listas salen, los géneros y los años,
+  por ejemplo rock de los 80. Los géneros salen agrupados por familias (Rock, Pop, Metal, Rap…) con sus subgéneros al
+  desplegarlas, y hay un buscador; los años se eligen con un rango o tocando décadas. Cada canción entra una sola vez
+  aunque tenga varios géneros, esté en varias listas o tengas dos copias, y la lista sale ordenada por fecha real.
+- Las canciones sin género de Spotify cuentan con el de tus listas de género (Ajustes → Tus listas): si en una lista
+  casi todo es rock, las suyas sin género también. Tus listas de género también se pueden marcar tal cual.
+- Con Spotify conectado se crea sola como lista privada; si no, cópiala o descárgala en txt y pégala. Puedes guardarla
+  para volver a crearla más adelante con las canciones nuevas.
+
 ## v1.3.0 — 2026-11-17
 
 - **Cuánto te falta para completar cada disco**: la tarjeta de discos a medias enseña el porcentaje y cuántas canciones

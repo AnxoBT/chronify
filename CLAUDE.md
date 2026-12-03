@@ -110,6 +110,17 @@ Una pista por línea (diffs legibles). Campos: `fecha`, `fuente` (`spotify` | `o
   excepciones al id nuevo. Comprueba el cupo antes de cada canción (2 escrituras por lista). En listas de idioma la
   canción pasa a tener fecha de añadido de hoy (se avisa al usuario).
 
+## Crear lista (`core/crear.py`, `web/js/crear.js`)
+
+Pestaña nueva: canciones de las listas elegidas (`fuentes`; por defecto las propias sin Liked; nunca ajenas) filtradas por
+géneros y/o años → sin duplicados (`sin_copias`: mismo id, ISRC o `clave_cancion`; queda la más popular) y por fecha real.
+Géneros = los de Spotify del zip de Exportify, agrupados en `FAMILIAS` con regex genéricas (sin tildes; un género puede
+caer en varias); en la UI solo salen familias/subgéneros que tiene quien usa la app (nada personal por defecto). Lo marcado
+suma (OR) y los años restringen (AND). Canciones sin género: heredan las familias que dominan (≥ `CUOTA` de ≥ `MINIMO_DEDUCIR`
+canciones con género) en sus listas de género (`rules.json > generos`); esas listas también se marcan tal cual. Salida: txt
+(`/api/crear/txt`) o `/api/spotify/crear_filtro` (`crear_o_rellenar`, id en `listas_creadas.json` con clave `filtro:<nombre>`
+para no leerla después como lista). Filtros guardados en `cache/listas_filtro.json` (`/api/crear/guardar|borrar`). Tests `TestCrearLista`.
+
 ## Estadísticas
 
 `core/estadisticas.py` calcula todo para una lista (por defecto Mix): por año/década, mapa de países (país del

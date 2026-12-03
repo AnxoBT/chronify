@@ -299,6 +299,57 @@ def _crear_ordenada(clave, idioma="es"):
     return fn
 
 
+FILTROS = "listas_filtro.json"  # Crear lista: {nombre: filtro} guardados para rehacerlas ("Actualizar")
+
+
+def _datos_crear():
+    if not ESTADO["cargado"]:
+        recargar()
+    return ESTADO["listas"], ESTADO["cat"], config.rules()
+
+
+def filtros_guardados():
+    ids = creadas()
+    return [{"nombre": n, "filtro": f, "en_spotify": bool((ids.get("filtro:" + n) or {}).get("id"))}
+            for n, f in sorted(config.cache_json(FILTROS).items(), key=lambda kv: config.norm(kv[0]))]
+
+
+def guardar_filtro(nombre, filtro):
+    g = config.cache_json(FILTROS)
+    g[nombre] = filtro
+    config.save_cache(FILTROS, g)
+
+
+def _crear_filtro(nombre, filtro, guardar=True, idioma="es"):
+    """Crea en Spotify (o rehace, si ya la creó Chronify con ese nombre) una lista privada con las canciones del filtro
+    de Crear lista, por fecha real. Se apunta en listas_creadas.json para no leerla luego como una lista más."""
+    from core import crear
+
+    def fn(log):
+        from core import spotify
+        L, C, R = _datos_crear()
+        ids = crear.filtrar(L, C, R, filtro)
+        if not ids:
+            raise ValueError("Ninguna canción cumple el filtro")
+        falta = 3 + len(ids) // 100
+        if spotify.cupo()["libres"] < falta:
+            raise ValueError(spotify._msg_cupo(spotify.cupo()))
+        previas = creadas()
+        clave = "filtro:" + nombre
+        log(f"{nombre}: {len(ids)} {'canción' if len(ids) == 1 else 'canciones'}…")
+        pid = spotify.crear_o_rellenar(nombre, ids, (previas.get(clave) or {}).get("id"),
+                                       "Made with Chronify, sorted by the real release date of every song" if idioma == "en"
+                                       else "Creada con Chronify, ordenada por la fecha real de cada canción")
+        nueva = (previas.get(clave) or {}).get("id") != pid
+        config.save_cache(CREADAS, {**previas, clave: {"id": pid, "nombre": nombre}})
+        if guardar:
+            guardar_filtro(nombre, filtro)
+        log(f"{nombre}: {'creada' if nueva else 'actualizada'} en Spotify")
+        historial.registrar("spotify", f"{nombre}: {'creada' if nueva else 'actualizada'} ({len(ids)} canciones)")
+        return {"id": pid, "nombre": nombre}
+    return fn
+
+
 def _ordenar(nombres, forzar=False):
     """Ordena en Spotify una o varias listas seguidas hasta acabar o hasta el cupo diario.
 
@@ -856,6 +907,34 @@ class H(BaseHTTPRequestHandler):
                                    f"<p><a href='/'>Volver</a>", "text/html; charset=utf-8")
         return self._send(404, {"error": "no existe"})
 
+    def _crear(self, accion, b):
+        """Crear lista: opciones (qué se puede elegir), filtrar (cuántas y cuáles), txt, guardar/borrar un filtro."""
+        from core import crear
+        L, C, R = _datos_crear()
+        filtro = b.get("filtro") or {}
+        idioma = "en" if b.get("idioma") == "en" else "es"
+        if accion == "opciones":
+            return self._send(200, {**crear.opciones(L, C, R, b.get("fuentes"), idioma), "guardadas": filtros_guardados()})
+        if accion == "filtrar":
+            F = Fechas()
+            ids = crear.filtrar(L, C, R, filtro, F)
+            return self._send(200, {"n": len(ids), "muestra": crear.muestra(ids, C, F),
+                                    "nombre": crear.nombre_sugerido(filtro, L, C, R, idioma)})
+        if accion == "txt":
+            return self._send(200, analisis.txt(crear.filtrar(L, C, R, filtro)), "text/plain; charset=utf-8")
+        nombre = " ".join(str(b.get("nombre") or "").split())[:100]
+        if accion == "guardar":
+            if not nombre:
+                return self._send(400, {"error": "Ponle un nombre a la lista"})
+            guardar_filtro(nombre, filtro)
+            return self._send(200, {"guardadas": filtros_guardados()})
+        if accion == "borrar":  # solo el filtro guardado: la lista de Spotify, si la hay, no se toca
+            g = config.cache_json(FILTROS)
+            g.pop(nombre, None)
+            config.save_cache(FILTROS, g)
+            return self._send(200, {"guardadas": filtros_guardados()})
+        return self._send(404, {"error": "no existe"})
+
     def do_POST(self):
         u = urlparse(self.path)
         if not self._permitido(u):
@@ -880,6 +959,8 @@ class H(BaseHTTPRequestHandler):
             recargar()
             return self._send(200, {"ok": True})
         b = self._body()
+        if u.path.startswith("/api/crear/"):  # pestaña Crear lista (core/crear.py)
+            return self._crear(u.path.rsplit("/", 1)[-1], b)
         if u.path == "/api/fecha":  # {id, fecha}: fecha manual
             F = Fechas()
             for item in b.get("items", [b]):
@@ -1030,7 +1111,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True})
         if u.path in ("/api/spotify/probar", "/api/spotify/leer", "/api/spotify/aplicar", "/api/spotify/cambiar_epoca",
                       "/api/spotify/anadir_a", "/api/spotify/ordenar_todas", "/api/spotify/seguir",
-                      "/api/spotify/buscar_copias", "/api/spotify/cambiar_copias", "/api/spotify/crear_ordenada"):
+                      "/api/spotify/buscar_copias", "/api/spotify/cambiar_copias", "/api/spotify/crear_ordenada",
+                      "/api/spotify/crear_filtro"):
             if SP["activo"]:
                 return self._send(409, {"error": f"ya hay una tarea en marcha ({SP['tarea']})"})
             nombre = u.path.rsplit("/", 1)[-1]
@@ -1047,6 +1129,12 @@ class H(BaseHTTPRequestHandler):
                                if not o["fija"] and not o["ordenada"] and not o["en_lista_nueva"]], bool(b.get("forzar")))
             elif nombre == "crear_ordenada":
                 fn = _crear_ordenada(b.get("lista", ""), "en" if b.get("idioma") == "en" else "es")
+            elif nombre == "crear_filtro":
+                nombre_lista = " ".join(str(b.get("nombre") or "").split())[:100]
+                if not nombre_lista:
+                    return self._send(400, {"error": "Ponle un nombre a la lista"})
+                fn = _crear_filtro(nombre_lista, b.get("filtro") or {}, b.get("guardar", True) is not False,
+                                   "en" if b.get("idioma") == "en" else "es")
             elif nombre == "seguir":
                 p = pendiente() or {}
                 if not p.get("listas"):

@@ -2,6 +2,17 @@
 
 English version of `CHANGELOG.md` (shown in the app's "What's new" window when the interface is in English).
 
+## v1.4.0 — 2026-12-03
+
+- **Create playlist** (new tab): make a playlist from your songs by choosing which playlists they come from, the genres
+  and the years, for example 80s rock. Genres are grouped into families (Rock, Pop, Metal, Rap…) that unfold into their
+  subgenres, with a search box; years are picked with a range or by tapping decades. Each song goes in only once even if
+  it has several genres, is in several playlists or you have two copies, and the playlist comes sorted by real date.
+- Songs with no Spotify genre count with the genre of your genre playlists (Settings → Your playlists): if a playlist
+  is almost all rock, its songs with no genre count as rock too. Your genre playlists can also be ticked as they are.
+- With Spotify connected it is created for you as a private playlist; otherwise copy or download the txt and paste it.
+  You can save it to create it again later with your new songs.
+
 ## v1.3.0 — 2026-11-17
 
 - **How close you are to completing each album**: the card of albums you have part of shows the percentage and how many

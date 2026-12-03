@@ -1189,3 +1189,67 @@ class TestDiscos(unittest.TestCase):
              mock.patch.object(estadisticas.A, "manuales", return_value={}):
             s = estadisticas.calcular(L, cat, Fechas({"pistas": {}}), {"mix": "Mix"})
         self.assertEqual(s["discos"]["resumen"]["discos"], 3)
+
+
+class TestCrearLista(unittest.TestCase):
+    """Crear lista: familias de géneros, deducción por listas de género, filtros combinados y sin duplicados."""
+
+    def setUp(self):
+        P = lambda i, art, tit, g, isrc="", pop=50: Pista(i, tit, art, "", "", generos=g, isrc=isrc, popularidad=pop)
+        self.cat = {p.id: p for p in [
+            P("a", "Banda", "Uno", ["hard rock"]), P("b", "Banda", "Dos", ["rock clásico", "glam metal"]),
+            P("c", "Otra", "Tres", ["pop"]), P("d", "Banda", "Uno (Remastered)", ["hard rock"], pop=10),  # copia de "a"
+            P("e", "Sin", "Cuatro", []), P("f", "X", "Cinco", ["rock"]), P("g", "Y", "Seis", ["rock"]),
+            P("h", "Z", "Siete", ["rock"]), P("i", "W", "Ocho", ["rock"]), P("j", "Q", "Nueve", ["reggaetón"])]}
+        self.F = Fechas({"pistas": {"a": {"fecha": "1985"}, "b": {"fecha": "1979"}, "c": {"fecha": "1986"},
+                                    "d": {"fecha": "1985"}, "e": {"fecha": "1984"}, "f": {"fecha": "2001"},
+                                    "g": {"fecha": "1981"}, "h": {"fecha": "1990"}, "i": {"fecha": "1970"},
+                                    "j": {"fecha": "2010"}}})
+        self.listas = {"Todo": Lista("Todo", "csv", 0, list("abcdefghij") + ["a"]),
+                       "Duras": Lista("Duras", "csv", 0, list("abefghi")),
+                       "Ajena": Lista("Ajena", "csv", 0, ["c"], ajena=True)}
+        self.R = {"generos": ["Duras"]}
+
+    def test_familias(self):
+        from core.crear import familias_de
+        self.assertEqual(familias_de("rock clásico"), ["rock"])
+        self.assertEqual(sorted(familias_de("glam metal")), ["metal"])
+        self.assertEqual(familias_de("reggaetón"), ["latino"])  # no es reggae
+        self.assertEqual(familias_de("happy hardcore"), ["electronica"])
+        self.assertEqual(familias_de("algo raro"), ["otros"])
+
+    def test_sin_genero_hereda_de_su_lista(self):
+        from core import crear
+        self.assertEqual(crear.deducidas(self.listas, self.cat, self.R), {"Duras": ["rock"]})
+        ids = crear.filtrar(self.listas, self.cat, self.R, {"fuentes": ["Todo"], "familias": ["rock"]}, self.F)
+        self.assertIn("e", ids)  # sin género, pero está en una lista de género de rock
+
+    def test_rock_de_los_80_sin_duplicados_y_por_fecha(self):
+        from core import crear
+        ids = crear.filtrar(self.listas, self.cat, self.R,
+                            {"fuentes": ["Todo"], "familias": ["rock"], "desde": 1980, "hasta": 1989}, self.F)
+        self.assertEqual(ids, ["g", "e", "a"])  # "d" es otra copia de "a" (menos escuchada); "a" repetida una vez
+
+    def test_subgenero_y_lista_suman(self):
+        from core import crear
+        ids = crear.filtrar(self.listas, self.cat, self.R, {"fuentes": ["Todo"], "subgeneros": ["pop", "reggaetón"]}, self.F)
+        self.assertEqual(ids, ["c", "j"])
+
+    def test_listas_ajenas_fuera(self):
+        from core import crear
+        self.assertEqual(crear.filtrar(self.listas, self.cat, self.R, {"fuentes": ["Ajena"]}, self.F), [])
+        op = crear.opciones(self.listas, self.cat, self.R)
+        self.assertNotIn("Ajena", [f["nombre"] for f in op["fuentes"]])
+
+    def test_nombre_sugerido(self):
+        from core.crear import nombre_sugerido
+        self.assertEqual(nombre_sugerido({"familias": ["rock"], "desde": 1980, "hasta": 1989}, {}, {}, {}), "Rock · años 80")
+        self.assertEqual(nombre_sugerido({"familias": ["rock"], "desde": 1980, "hasta": 1989}, {}, {}, {}, "en"), "Rock · 80s")
+
+    def test_lista_mezclada_no_deduce(self):
+        """Una lista de ambiente (mitad rock, mitad pop) no reparte su familia a las canciones sin género."""
+        from core import crear
+        for i in range(4):
+            self.cat[f"p{i}"] = Pista(f"p{i}", f"T{i}", f"A{i}", "", "", generos=["pop"])
+        self.listas["Chill"] = Lista("Chill", "csv", 0, ["e", "f", "g", "h", "i", "p0", "p1", "p2", "p3"])
+        self.assertNotIn("Chill", crear.deducidas(self.listas, self.cat, {"generos": ["Chill"]}))

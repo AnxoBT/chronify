@@ -25,6 +25,7 @@ document.querySelectorAll("#nav button").forEach(b => b.onclick = () => {
   b.classList.add("on"); $("#" + b.dataset.s).classList.add("on");
   if (b.dataset.s === "fechas") cargarFechas();
   if (b.dataset.s === "stats") cargarStats();
+  if (b.dataset.s === "crear") cargarCrear();
   if (b.dataset.s === "historial") cargarHistorial();
 });
 

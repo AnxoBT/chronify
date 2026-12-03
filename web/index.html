@@ -17,6 +17,7 @@
     <button data-s="resumen" class="on">Resumen</button>
     <button data-s="comprobar">Comprobaciones</button>
     <button data-s="ordenar">Ordenar</button>
+    <button data-s="crear">Crear lista</button>
     <button data-s="fechas">Fechas<span id="mbInd"></span></button>
     <button data-s="stats">Estadísticas</button>
     <button data-s="historial">Historial</button>
@@ -71,6 +72,16 @@
     </div>
     <div class="box" id="spLogOrd" style="display:none"></div>
     <div class="box"><table><thead><tr><th>Lista</th><th>Estado</th><th></th></tr></thead><tbody id="tordenar"></tbody></table></div>
+  </section>
+
+  <section id="crear">
+    <div class="box muted small">Haz una lista nueva con tus canciones: elige de qué listas salen, los géneros y los años
+      (por ejemplo, rock de los 80). Cada canción entra una sola vez aunque tenga varios géneros o esté en varias listas.</div>
+    <div class="box" id="crearFuentes"></div>
+    <div class="box" id="crearGeneros"></div>
+    <div class="box" id="crearAnios"></div>
+    <div class="box" id="crearResultado" style="border-color:var(--acc)"></div>
+    <div class="box" id="crearGuardadas" style="display:none"></div>
   </section>
 
   <section id="fechas">
@@ -227,6 +238,7 @@
 <script src="/js/graficas.js"></script>
 <script src="/js/estadisticas.js"></script>
 <script src="/js/app.js"></script>
+<script src="/js/crear.js"></script>
 <script src="/js/inicio.js"></script>
 </body>
 </html>
