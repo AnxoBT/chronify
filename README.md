@@ -73,6 +73,9 @@
 - **Your playlists** (optional): a mix made of other playlists, eras with year ranges, genres, playlists
   never to reorder, playlists to ignore. Suggestions and one-tap fixes ("add to…", "move to…")
 - **Liked Songs** can't be reordered in Spotify, but you can get them sorted by real date into a new playlist (one tap)
+- **Create playlist** from your songs by genre and/or years (e.g. 80s rock): pick the source playlists, genre families
+  that unfold into subgenres, and a year range or decades. No duplicates, sorted by real date. Songs with no Spotify
+  genre take it from your genre playlists. Save it to rebuild it later; saved ones sync between PC and phone
 - **Dates**: proposals from MusicBrainz for songs without a verified date; you decide
 - **Statistics**: map, years, decades, artists, solo/groups, genres, mood, tempo, keys, popularity,
   length, niche artists (ListenBrainz listeners), "your year", monthly evolution
@@ -122,6 +125,7 @@ you about new versions by itself.
 | Sort: copy and paste in Spotify desktop | ✓ (the "date added" becomes today) | ✓ |
 | Sort/fix directly in Spotify, keeping "date added" | | ✓ |
 | Read playlists without Exportify | | ✓ |
+| Create playlist by genre and years | ✓ (copy the txt and paste it in Spotify desktop) | ✓ (created for you) |
 | Create playlists, add or remove songs (duplicates, swap a version for the original) from the app | | ✓ |
 | Popularity and other song data | ✓ (come in the Exportify zip) | ✓ |
 
@@ -257,6 +261,10 @@ released under the same licence, with its source code.
 - **Tus listas** (opcional): un Mix formado por otras listas, épocas con sus años, géneros, listas que no se
   reordenan nunca, listas a ignorar. Sugerencias y arreglos con un toque ("añadir a…", "mover a…")
 - **Canciones que te gustan**: Spotify no deja reordenarlas, pero puedes tenerlas ordenadas por fecha real en una lista nueva (un toque)
+- **Crear lista** con tus canciones por género y/o años (p. ej. rock de los 80): eliges de qué listas salen, familias de
+  géneros que se despliegan en subgéneros y un rango de años o décadas. Sin duplicados y por fecha real. Las canciones
+  sin género de Spotify lo toman de tus listas de género. Guárdala para rehacerla luego; las guardadas se sincronizan
+  entre el PC y el móvil
 - **Fechas**: propuestas de MusicBrainz para canciones sin fecha verificada; decides tú
 - **Estadísticas**: mapa, años, décadas, artistas, solistas/grupos, géneros, ánimo, ritmo, tonalidades, popularidad,
   duración, artistas de nicho (oyentes en ListenBrainz), "tu año", evolución mensual
@@ -306,6 +314,7 @@ por sí sola cuando hay versión nueva.
 | Ordenar copiando y pegando en Spotify del PC | ✓ (la fecha de añadido pasa a ser hoy) | ✓ |
 | Ordenar y arreglar directamente en Spotify, conservando la fecha de añadido | | ✓ |
 | Leer las listas sin Exportify | | ✓ |
+| Crear lista por género y años | ✓ (copias el txt y lo pegas en Spotify del PC) | ✓ (se crea sola) |
 | Crear listas, añadir o quitar canciones (repetidas, cambiar una versión por la original) desde la app | | ✓ |
 | Popularidad y demás datos de cada canción | ✓ (vienen en el zip de Exportify) | ✓ |
 
