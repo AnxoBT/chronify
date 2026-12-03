@@ -124,7 +124,7 @@ async function filtrarCrear() {
         catch (e) { toast(e.message); } }}, yaGuardada ? "guardar cambios" : "guardar para luego")) : "",
     r.n && !conectado ? el("div", {className: "muted small", style: "margin-top:8px"}, sp && sp.conectado
       ? "Ahora Spotify no deja usar su API (mira Ajustes): crea en Spotify una lista vacía y pega el txt (Ctrl+V)."
-      : E && E.android ? "Conecta Spotify en Ajustes para crearla directamente."
+      : E && E.android ? "En el móvil no se puede pegar en Spotify: pulsa «guardar para luego» y sincroniza con el PC (Ajustes). Allí la tendrás en Tus listas guardadas para copiar el txt."
       : "Sin Spotify conectado: crea en Spotify una lista vacía, pega el txt (Ctrl+V) y listo. Con Spotify conectado (Ajustes) se crea sola.") : "",
     el("div", {id: "crearLog"}),
     r.n ? el("details", {style: "margin-top:10px"}, el("summary", {}, r.n > r.muestra.length ? `Ver las primeras ${r.muestra.length}` : "Ver las canciones"),
@@ -157,7 +157,7 @@ function pintarGuardadas() {
   const g = (CR.op && CR.op.guardadas) || [];
   $("#crearGuardadas").style.display = g.length ? "" : "none";
   $("#crearGuardadas").replaceChildren(el("b", {}, "Tus listas guardadas"),
-    el("div", {className: "muted small"}, "Vuelve a crearlas cuando añadas canciones: entran las nuevas que cumplan lo elegido."),
+    el("div", {className: "muted small"}, "Vuelve a crearlas cuando añadas canciones: entran las nuevas que cumplan lo elegido. Se pasan entre el PC y el móvil al sincronizar."),
     el("table", {}, el("tbody", {}, ...g.map(x => el("tr", {},
       dato(el("td", {}, x.nombre)), el("td", {className: "muted small"}, x.en_spotify ? "en Spotify" : "solo guardada"),
       el("td", {className: "row"},
@@ -166,6 +166,9 @@ function pintarGuardadas() {
           CR.fuentes = f.fuentes || null; CR.familias = new Set(f.familias || []); CR.subgeneros = new Set(f.subgeneros || []);
           CR.listas = new Set(f.listas || []); CR.desde = f.desde || ""; CR.hasta = f.hasta || "";
           CR.nombre = x.nombre; CR.nombreTocado = true; cargarCrear(); scrollTo({top: 0}); }}, "abrir"),
+        E && E.android ? "" : el("button", {className: "mini", title: "Copia el txt con las canciones de ahora para pegarlo en Spotify", onclick: async () => {
+          const t = await api("/api/crear/txt", {filtro: x.filtro || {}});
+          await navigator.clipboard.writeText(t); toast(`Copiadas ${t.trim() ? t.trim().split("\n").length : 0} canciones`); }}, "copiar txt"),
         el("button", {className: "mini", onclick: async () => {
           if (!confirm(`¿Olvidar "${x.nombre}"? La lista de Spotify, si la creaste, no se borra.`)) return;
           CR.op.guardadas = (await api("/api/crear/borrar", {nombre: x.nombre})).guardadas; pintarGuardadas(); }}, "olvidar")))))));

@@ -1253,3 +1253,16 @@ class TestCrearLista(unittest.TestCase):
             self.cat[f"p{i}"] = Pista(f"p{i}", f"T{i}", f"A{i}", "", "", generos=["pop"])
         self.listas["Chill"] = Lista("Chill", "csv", 0, ["e", "f", "g", "h", "i", "p0", "p1", "p2", "p3"])
         self.assertNotIn("Chill", crear.deducidas(self.listas, self.cat, {"generos": ["Chill"]}))
+
+    def test_guardadas_se_fusionan_al_sincronizar(self):
+        """Listas guardadas entre PC y móvil: por nombre gana lo más reciente; olvidar también viaja; formato 1.4.0."""
+        from core.crear import fusionar_guardadas
+        pc = {"Rock 80": {"filtro": {"desde": 1980}, "m": 10}, "Vieja": {"filtro": {}, "m": 5}}
+        movil = {"Rock 80": {"filtro": {"desde": 1981}, "m": 20}, "Vieja": {"borrada": True, "m": 8},
+                 "Nueva": {"filtro": {"familias": ["pop"]}, "m": 30}, "De la 1.4.0": {"desde": 1990}}
+        r = fusionar_guardadas(pc, movil)
+        self.assertEqual(r["Rock 80"]["filtro"], {"desde": 1981})
+        self.assertTrue(r["Vieja"]["borrada"])
+        self.assertIn("Nueva", r)
+        self.assertEqual(r["De la 1.4.0"], {"filtro": {"desde": 1990}, "m": 0})
+        self.assertEqual(fusionar_guardadas(r, pc), r)  # lo más antiguo no pisa

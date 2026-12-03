@@ -257,3 +257,54 @@ def nombre_sugerido(filtro, listas, cat, R, idioma="es"):
             anios = f"{'' if en else 'años '}{str(desde)[2:]}" + ("s" if en else "")
         nombre = f"{nombre} · {anios}" if nombre else anios
     return nombre or ("My list" if en else "Mi lista")
+
+
+# ---------- listas guardadas (para rehacerlas y para pasarlas del móvil al PC al sincronizar) ----------
+# cache/listas_filtro.json = {nombre: {"filtro": {...}, "m": segundos}} o {"borrada": true, "m": …} (para que olvidar
+# una en un dispositivo también la olvide en el otro). Las de la 1.4.0 eran {nombre: filtro}: se leen igual (m = 0).
+GUARDADAS = "listas_filtro.json"
+
+
+def _guardadas_crudas():
+    from core import config
+    out = {}
+    for n, v in config.cache_json(GUARDADAS).items():
+        if isinstance(v, dict) and ("m" in v and ("filtro" in v or v.get("borrada"))):
+            out[n] = v
+        elif isinstance(v, dict):
+            out[n] = {"filtro": v, "m": 0}
+    return out
+
+
+def guardadas():
+    """{nombre: filtro} de las listas guardadas (sin las olvidadas)."""
+    return {n: v["filtro"] for n, v in _guardadas_crudas().items() if not v.get("borrada")}
+
+
+def guardar(nombre, filtro):
+    import time
+    from core import config
+    g = _guardadas_crudas()
+    g[nombre] = {"filtro": filtro, "m": time.time()}
+    config.save_cache(GUARDADAS, g)
+
+
+def olvidar(nombre):
+    import time
+    from core import config
+    g = _guardadas_crudas()
+    if nombre in g:
+        g[nombre] = {"borrada": True, "m": time.time()}
+        config.save_cache(GUARDADAS, g)
+
+
+def fusionar_guardadas(aqui, otro):
+    """Por nombre gana el cambio más reciente (también olvidarla)."""
+    out = dict(aqui)
+    for n, v in (otro or {}).items():
+        if not isinstance(v, dict):
+            continue
+        v = v if "m" in v else {"filtro": v, "m": 0}
+        if n not in out or v.get("m", 0) > out[n].get("m", 0):
+            out[n] = v
+    return out

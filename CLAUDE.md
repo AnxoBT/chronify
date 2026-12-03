@@ -119,7 +119,9 @@ caer en varias); en la UI solo salen familias/subgéneros que tiene quien usa la
 suma (OR) y los años restringen (AND). Canciones sin género: heredan las familias que dominan (≥ `CUOTA` de ≥ `MINIMO_DEDUCIR`
 canciones con género) en sus listas de género (`rules.json > generos`); esas listas también se marcan tal cual. Salida: txt
 (`/api/crear/txt`) o `/api/spotify/crear_filtro` (`crear_o_rellenar`, id en `listas_creadas.json` con clave `filtro:<nombre>`
-para no leerla después como lista). Filtros guardados en `cache/listas_filtro.json` (`/api/crear/guardar|borrar`). Tests `TestCrearLista`.
+para no leerla después como lista). Filtros guardados en `cache/listas_filtro.json` (`crear.guardar/olvidar`: `{nombre: {filtro, m}}` u olvidada
+`{borrada, m}`; el formato 1.4.0 `{nombre: filtro}` se lee con m=0) y se sincronizan PC ↔ móvil (`sincro.datos/recibir`,
+gana el más reciente): en Android no hay txt, así que se guarda en el móvil y se copia el txt en el PC. Tests `TestCrearLista`.
 
 ## Estadísticas
 

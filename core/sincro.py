@@ -7,7 +7,7 @@ El Chronify del PC redirige un puerto al móvil (`adb forward`), abre la app del
 
 Fusión: fechas.json → por canción gana el cambio más reciente (campo `m`; sin él, la fuente más fiable y si no
 lo de este lado); rules.json → lo de aquí + claves nuevas, excepciones unidas; artistas.json y cachés de
-MusicBrainz/ListenBrainz → unión; cupo de Spotify → todas las escrituras de los dos (el límite es por app).
+MusicBrainz/ListenBrainz → unión; listas guardadas de Crear lista → por nombre, la más reciente; cupo de Spotify → todas las escrituras de los dos (el límite es por app).
 """
 import json
 import os
@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from core import actualizar, artistas, config
+from core import actualizar, artistas, config, crear
 
 PAQUETE = "com.anxobt.chronify"
 PUERTO_MOVIL = 8766
@@ -73,7 +73,8 @@ def datos():
             # ajustes y estado de Spotify (la carpeta de Descargas no: es distinta en cada dispositivo)
             "ajustes": {"SPOTIFY_CLIENT_ID": config.env("SPOTIFY_CLIENT_ID")},
             "estado": {n: config.cache_json(n) for n in ESTADOS},
-            "historial": _historial(), "fotos": _fotos()}
+            "historial": _historial(), "fotos": _fotos(),
+            "guardadas": crear._guardadas_crudas()}  # listas guardadas de Crear lista (en el móvil no hay txt)
 
 
 # Estado que se comparte: sesión de Spotify, prueba de "mover conserva la fecha", bloqueo, lo pendiente de
@@ -161,6 +162,12 @@ def recibir(otro):
                 cambios.append({"spotify_token.json": "sesión de Spotify", "prueba_spotify.json": "prueba de Spotify",
                                 "spotify_bloqueo.json": "bloqueo de Spotify", "spotify_pendiente.json": "orden pendiente",
                                 "copias.json": "versiones buenas", "spotify_cuenta.json": "cuenta de Spotify"}[n])
+    # listas guardadas de Crear lista: por nombre, el cambio más reciente (también olvidarla)
+    g = crear._guardadas_crudas()
+    gj = crear.fusionar_guardadas(g, otro.get("guardadas"))
+    if gj != g:
+        config.save_cache(crear.GUARDADAS, gj)
+        cambios.append("listas guardadas")
     # historial (por uid, en orden) y fotos mensuales
     from core import historial
     lineas = _historial()

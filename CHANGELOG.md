@@ -1,5 +1,11 @@
 # Cambios
 
+## v1.4.1 — 2026-12-03
+
+- **Crear lista en el móvil**: el móvil no puede pegar canciones en Spotify, así que guarda la lista con «guardar para
+  luego» y sincroniza con el PC (por cable o Wi-Fi): allí aparece en Tus listas guardadas con un botón para copiar el txt.
+  Las listas guardadas (y las que olvidas) se pasan entre el PC y el móvil al sincronizar.
+
 ## v1.4.0 — 2026-12-03
 
 - **Crear lista** (pestaña nueva): haz una lista con tus canciones eligiendo de qué listas salen, los géneros y los años,

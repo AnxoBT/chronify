@@ -2,6 +2,12 @@
 
 English version of `CHANGELOG.md` (shown in the app's "What's new" window when the interface is in English).
 
+## v1.4.1 — 2026-12-03
+
+- **Create playlist on the phone**: the phone can't paste songs into Spotify, so save the playlist with "save for later"
+  and sync with the PC (cable or Wi-Fi): it shows up there in Your saved playlists with a button to copy the txt. Saved
+  playlists (and the ones you forget) move between PC and phone when you sync.
+
 ## v1.4.0 — 2026-12-03
 
 - **Create playlist** (new tab): make a playlist from your songs by choosing which playlists they come from, the genres

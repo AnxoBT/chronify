@@ -299,7 +299,6 @@ def _crear_ordenada(clave, idioma="es"):
     return fn
 
 
-FILTROS = "listas_filtro.json"  # Crear lista: {nombre: filtro} guardados para rehacerlas ("Actualizar")
 
 
 def _datos_crear():
@@ -309,15 +308,10 @@ def _datos_crear():
 
 
 def filtros_guardados():
+    from core import crear
     ids = creadas()
     return [{"nombre": n, "filtro": f, "en_spotify": bool((ids.get("filtro:" + n) or {}).get("id"))}
-            for n, f in sorted(config.cache_json(FILTROS).items(), key=lambda kv: config.norm(kv[0]))]
-
-
-def guardar_filtro(nombre, filtro):
-    g = config.cache_json(FILTROS)
-    g[nombre] = filtro
-    config.save_cache(FILTROS, g)
+            for n, f in sorted(crear.guardadas().items(), key=lambda kv: config.norm(kv[0]))]
 
 
 def _crear_filtro(nombre, filtro, guardar=True, idioma="es"):
@@ -343,7 +337,7 @@ def _crear_filtro(nombre, filtro, guardar=True, idioma="es"):
         nueva = (previas.get(clave) or {}).get("id") != pid
         config.save_cache(CREADAS, {**previas, clave: {"id": pid, "nombre": nombre}})
         if guardar:
-            guardar_filtro(nombre, filtro)
+            crear.guardar(nombre, filtro)
         log(f"{nombre}: {'creada' if nueva else 'actualizada'} en Spotify")
         historial.registrar("spotify", f"{nombre}: {'creada' if nueva else 'actualizada'} ({len(ids)} canciones)")
         return {"id": pid, "nombre": nombre}
@@ -926,12 +920,10 @@ class H(BaseHTTPRequestHandler):
         if accion == "guardar":
             if not nombre:
                 return self._send(400, {"error": "Ponle un nombre a la lista"})
-            guardar_filtro(nombre, filtro)
+            crear.guardar(nombre, filtro)
             return self._send(200, {"guardadas": filtros_guardados()})
         if accion == "borrar":  # solo el filtro guardado: la lista de Spotify, si la hay, no se toca
-            g = config.cache_json(FILTROS)
-            g.pop(nombre, None)
-            config.save_cache(FILTROS, g)
+            crear.olvidar(nombre)
             return self._send(200, {"guardadas": filtros_guardados()})
         return self._send(404, {"error": "no existe"})
 
