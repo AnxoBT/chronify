@@ -20,9 +20,11 @@ async function cargarStats(silencioso = false) {  // silencioso: se queda lo de 
     heroe(r.popularidad != null ? r.popularidad + "/100" : "–", "popularidad media")));
   const grid = el("div", {className:"st-grid"});
   out.push(grid);
+  // cada tarjeta a su sitio (C.clave); al final se colocan por temas, las parecidas una al lado de otra
+  const C = {};
   // línea temporal
   const cada = s.por_anio.length > 40 ? (MOVIL() ? 10 : 5) : s.por_anio.length > 20 ? (MOVIL() ? 5 : 2) : 1;
-  grid.append(ancho(tarjeta("Tu música en el tiempo", `Canciones por año de la fecha real (${TACTIL ? "toca" : "pasa el ratón por"} una barra para ver las más conocidas de ese año)`,
+  C.tiempo = (ancho(tarjeta("Tu música en el tiempo", `Canciones por año de la fecha real (${TACTIL ? "toca" : "pasa el ratón por"} una barra para ver las más conocidas de ese año)`,
     barrasV(s.por_anio.map(d => ({x: d.anio % cada === 0 ? String(d.anio) : "", n:d.n,
       tip:[el("b", {}, `${d.anio} · ${fmt(d.n)} canciones`), ...d.ejemplos.map(e => el("div", {className:"muted"}, e))]})), {alto:220}),
     el("div", {className:"leyenda", style:"margin-top:10px"}, ...s.por_decada.map(d => el("span", {}, el("b", {style:"color:var(--text)"}, d.decada), ` ${fmt(d.n)} (${Math.round(100 * d.n / r.canciones)} %)`))))));
@@ -30,7 +32,7 @@ async function cargarStats(silencioso = false) {  // silencioso: se queda lo de 
   const [svgMapa, leyMapa] = await mapa(s.paises);
   const ranking = Object.entries(s.paises).sort((a, b) => b[1].n - a[1].n);
   const conPais = ranking.reduce((x, [, d]) => x + d.n, 0);
-  grid.append(ancho(tarjeta("De dónde es tu música", `País de origen del artista principal (MusicBrainz). ${fmt(conPais)} de ${fmt(r.canciones)} canciones con país conocido.`,
+  C.mapa = (ancho(tarjeta("De dónde es tu música", `País de origen del artista principal (MusicBrainz). ${fmt(conPais)} de ${fmt(r.canciones)} canciones con país conocido.`,
     svgMapa, leyMapa,
     el("div", {className:"cols2", style:"margin-top:12px"},
       el("div", {}, el("div", {className:"sub"}, "Ranking de países"), hbar(ranking.slice(0, 15).map(([c, d]) => ({nombre:nombrePais(c), n:d.n,
@@ -38,27 +40,28 @@ async function cargarStats(silencioso = false) {  // silencioso: se queda lo de 
       el("div", {}, el("div", {className:"sub"}, `Artistas sin país (${fmt(s.sin_pais.length)}) · corrige o completa a mano con el código de 2 letras`),
         sinPais(s.sin_pais))))));
   // artistas
-  grid.append(tarjeta("Tus artistas", "Más canciones en la lista (cuenta también las colaboraciones)",
+  C.artistas = (tarjeta("Tus artistas", "Más canciones en la lista (cuenta también las colaboraciones)",
     hbar(s.top_artistas.map(a => ({nombre:a.nombre, n:a.n, extra:[a.pais ? nombrePais(a.pais) : "", a.desde ? (a.desde === a.hasta ? a.desde : `${a.desde}–${a.hasta}`) : ""].filter(Boolean).join(" · "),
       tip:[el("b", {}, `${a.nombre} · ${a.n} canciones`), el("div", {className:"muted"}, a.canciones.join(" · ") + (a.n > a.canciones.length ? " …" : ""))]})))));
   const tipos = s.tipos.filter(t => t.nombre !== "Sin dato"), sinTipo = (s.tipos.find(t => t.nombre === "Sin dato") || {}).n || 0;
-  grid.append(tarjeta("Quién canta", `Artista principal: solista o grupo, y mujer u hombre en solistas${sinTipo ? ` · ${fmt(sinTipo)} canciones sin dato todavía` : ""}`,
+  C.quien = (tarjeta("Quién canta", `Artista principal: solista o grupo, y mujer u hombre en solistas${sinTipo ? ` · ${fmt(sinTipo)} canciones sin dato todavía` : ""}`,
     hbar(tipos), el("div", {style:"height:12px"}),
     s.genero_artista.length ? hbar(s.genero_artista, {color:"var(--s2)"}) : "",
     el("div", {className:"sub", style:"margin-top:14px"}, "Solistas por década"),
     leyenda(s.genero_por_decada.series.map(x => x.nombre).slice(0, 2), SERIES),
     apiladas(s.genero_por_decada.decadas.map(d => d.slice(2)), s.genero_por_decada.series.slice(0, 2), SERIES, {alto:200, W:440})));
-  if (s.edad) grid.append(tarjeta("Edad del artista al sacar la canción", `Media: ${s.edad.media} años (${fmt(s.edad.n)} canciones de solistas con fecha de nacimiento)`,
+  if (s.edad) C.edad = (tarjeta("Edad del artista al sacar la canción", `Media: ${s.edad.media} años (${fmt(s.edad.n)} canciones de solistas con fecha de nacimiento)`,
     barrasV(s.edad.hist.map(d => ({x:`${d.desde}`, n:d.n, tip:[el("b", {}, `${d.desde}–${d.desde + 4} años`), `${fmt(d.n)} canciones`]})), {alto:190, W:440}),
     el("div", {className:"cols2", style:"margin-top:10px"},
       el("div", {}, el("div", {className:"sub"}, "Los más jóvenes"), el("ul", {className:"lista-mini"}, ...s.edad.jovenes.map(p => pistaLi(p, p => `${p.edad} años`)))),
       el("div", {}, el("div", {className:"sub"}, "Los más veteranos"), el("ul", {className:"lista-mini"}, ...s.edad.mayores.map(p => pistaLi(p, p => `${p.edad} años`)))))));
   // géneros
-  grid.append(tarjeta("Tus listas de género por década", "Cuántas canciones de cada lista de género hay en cada década",
+  C.generos_dec = (tarjeta("Tus listas de género por década", "Cuántas canciones de cada lista de género hay en cada década",
     calor(s.generos_listas.filas.map(f => ({nombre:`${f.nombre} (${fmt(f.n)})`, valores:f.valores})), s.generos_listas.decadas.map(d => d.slice(2)))));
-  grid.append(tarjeta("Géneros según Spotify", `Los 25 más frecuentes de ${fmt(s.generos_spotify_total)} géneros distintos (por artista)`,
-    hbar(s.generos_spotify)));
-  grid.append(tarjeta("Lo más de nicho", s.nicho
+  const gmax = Math.max(1, ...s.generos_spotify.map(d => d.n)), gmit = Math.ceil(s.generos_spotify.length / 2);
+  C.generos = ancho(tarjeta("Géneros según Spotify", `Los 25 más frecuentes de ${fmt(s.generos_spotify_total)} géneros distintos (por artista)`,
+    el("div", {className:"cols2 ancha"}, hbar(s.generos_spotify.slice(0, gmit), {max:gmax}), hbar(s.generos_spotify.slice(gmit), {max:gmax}))));
+  C.nicho = (tarjeta("Lo más de nicho", s.nicho
       ? `Oyentes de tus artistas en ListenBrainz (la comunidad de MusicBrainz). Mediana: ${fmt(s.nicho.mediana)} · ${s.nicho.pct_nicho} % tienen menos de 1.000 oyentes (${fmt(s.nicho.con_dato)} de ${fmt(s.nicho.total)} artistas con dato).`
       : "Pulsa «Buscar en MusicBrainz» arriba para saber cuántos oyentes tiene cada artista.",
     s.nicho ? el("div", {}, el("div", {className:"sub"}, "Los artistas menos escuchados que tienes"),
@@ -69,41 +72,41 @@ async function cargarStats(silencioso = false) {  // silencioso: se queda lo de 
       el("div", {className:"sub", style:"margin-top:14px"}, "Los géneros más raros de tu música"),
       el("ul", {className:"lista-mini"}, ...s.nicho.generos.map(g => el("li", {}, el("b", {}, g.nombre),
         el("span", {className:"muted"}, ` · ${g.n} canción${g.n > 1 ? "es" : ""} · ${g.ej}`))))) : ""));
-  if (s.idiomas.series.length) grid.append(ancho(tarjeta("Listas de la general por década", "Canciones de cada lista que forma la lista general según la década de la canción",
-    leyenda(s.idiomas.series.map(x => `${x.nombre} (${fmt(x.n)})`), SERIES), apiladas(s.idiomas.decadas, s.idiomas.series, SERIES, {alto:200}))));
+  if (s.idiomas.series.length) C.general_dec = ((tarjeta("Listas de la general por década", "Canciones de cada lista que forma la lista general según la década de la canción",
+    leyenda(s.idiomas.series.map(x => `${x.nombre} (${fmt(x.n)})`), SERIES), apiladas(s.idiomas.decadas, s.idiomas.series, SERIES, {alto:200, W:440}))));
   // sonido
   if (s.audio) {
     const a = s.audio;
-    grid.append(ancho(tarjeta("El ánimo de tu música", `Cada punto es una canción: alegría (valencia) y energía según Spotify. Media: alegría ${Math.round(a.medias.valencia * 100)}, energía ${Math.round(a.medias.energia * 100)}, bailable ${Math.round(a.medias.bailable * 100)}.`,
+    C.animo = (ancho(tarjeta("El ánimo de tu música", `Cada punto es una canción: alegría (valencia) y energía según Spotify. Media: alegría ${Math.round(a.medias.valencia * 100)}, energía ${Math.round(a.medias.energia * 100)}, bailable ${Math.round(a.medias.bailable * 100)}.`,
       animo(a.puntos))));
-    grid.append(tarjeta("Ritmo", `BPM (pulsaciones por minuto). Media: ${a.bpm_medio} BPM`,
+    C.ritmo = (tarjeta("Ritmo", `BPM (pulsaciones por minuto). Media: ${a.bpm_medio} BPM`,
       barrasV(a.bpm.map(d => ({x:String(d.desde), n:d.n, tip:[el("b", {}, `${d.desde}–${d.desde + 9} BPM`), `${fmt(d.n)} canciones`]})), {alto:190, cada:2, W:440})));
-    grid.append(tarjeta("Tonalidades", s.modo ? `Mayor ${Math.round(100 * s.modo.mayor / (s.modo.mayor + s.modo.menor))} % · menor ${Math.round(100 * s.modo.menor / (s.modo.mayor + s.modo.menor))} %` : "",
+    C.tonos = (tarjeta("Tonalidades", s.modo ? `Mayor ${Math.round(100 * s.modo.mayor / (s.modo.mayor + s.modo.menor))} % · menor ${Math.round(100 * s.modo.menor / (s.modo.mayor + s.modo.menor))} %` : "",
       hbar(s.tonalidades, {color:"var(--s1)"})));
-    grid.append(ancho(tarjeta("Cómo ha cambiado el ánimo por década", "Media de alegría, energía y lo bailable de tus canciones de cada década (0–100)",
+    C.animo_dec = (ancho(tarjeta("Cómo ha cambiado el ánimo por década", "Media de alegría, energía y lo bailable de tus canciones de cada década (0–100)",
       calor([["Alegría", "valencia"], ["Energía", "energia"], ["Bailable", "bailable"]].map(([n, k]) => ({nombre:n, valores:a.animo_por_decada.map(d => Math.round(d[k] * 100))})),
         a.animo_por_decada.map(d => d.decada.slice(2)), {tip:(f, i, v) => [el("b", {}, `${f.nombre} · ${a.animo_por_decada[i].decada}`), `${v}/100`]}))));
-    grid.append(ancho(tarjeta("Récords de sonido", "",
+    C.records = (ancho(tarjeta("Récords de sonido", "",
       el("div", {className:"curios"}, ...Object.entries(a.extremos).map(([k, ps]) => el("div", {className:"curio"}, el("div", {className:"k"}, k),
         el("ul", {className:"lista-mini", style:"margin-top:6px"}, ...ps.slice(0, 3).map(p => pistaLi(p, k.includes("BPM") ? (p => `${Math.round(p.v)} BPM`) : (p => `${Math.round(p.v * 100)}`))))))))));
   }
   // popularidad y duración
-  grid.append(tarjeta("Mainstream o joyas ocultas", "Popularidad actual en Spotify (0–100) de tus canciones",
+  C.mainstream = (tarjeta("Mainstream o joyas ocultas", "Popularidad actual en Spotify (0–100) de tus canciones",
     barrasV(s.popularidad.hist.map(d => ({x:String(d.desde), n:d.n, tip:[el("b", {}, `${d.desde}–${d.desde + 9}`), `${fmt(d.n)} canciones`]})), {alto:180, W:440}),
     el("div", {className:"cols2", style:"margin-top:10px"},
       el("div", {}, el("div", {className:"sub"}, "Las más populares"), el("ul", {className:"lista-mini"}, ...s.popularidad.mainstream.map(p => pistaLi(p, p => p.v)))),
       el("div", {}, el("div", {className:"sub"}, "Joyas ocultas"), el("ul", {className:"lista-mini"}, ...s.popularidad.joyas.map(p => pistaLi(p, p => p.v)))))));
-  grid.append(tarjeta("Duración", "Duración media de tus canciones de cada década",
+  C.duracion = (tarjeta("Duración", "Duración media de tus canciones de cada década",
     barrasV(s.duracion.por_decada.map(d => ({x:d.decada.slice(2), n:d.seg, tip:[el("b", {}, d.decada), `media ${mmss(d.seg)}`]})), {alto:180, formatoY:mmss, W:440}),
     el("div", {className:"cols2", style:"margin-top:10px"},
       el("div", {}, el("div", {className:"sub"}, "Las más largas"), el("ul", {className:"lista-mini"}, ...s.duracion.largas.map(p => pistaLi(p, p => mmss(p.v))))),
       el("div", {}, el("div", {className:"sub"}, "Las más cortas"), el("ul", {className:"lista-mini"}, ...s.duracion.cortas.map(p => pistaLi(p, p => mmss(p.v))))))));
   // discos
-  if (s.discos) grid.append(...tarjetasDiscos(s.discos));
+  const discos = s.discos ? tarjetasDiscos(s.discos) : [];
   // cuándo añades música
   if (s.anadidas) {
     const ad = s.anadidas, cadaM = MOVIL() ? (ad.meses.length > 36 ? 12 : 6) : ad.meses.length > 36 ? 6 : 3;
-    grid.append(ancho(tarjeta("Cuándo añades música", `Fecha de añadido en las listas que no se reordenan (conservan el histórico). Edad media de la canción al añadirla: ${ad.edad_media} años · ${ad.nuevas_pct} % las añadiste el mismo año o el siguiente de salir.`,
+    C.anadidas = (ancho(tarjeta("Cuándo añades música", `Fecha de añadido en las listas que no se reordenan (conservan el histórico). Edad media de la canción al añadirla: ${ad.edad_media} años · ${ad.nuevas_pct} % las añadiste el mismo año o el siguiente de salir.`,
       el("div", {className:"sub"}, "Canciones añadidas cada mes"),
       barrasV(ad.meses.map((m, i) => ({x: i % cadaM === 0 ? m.mes.slice(2).replace("-", "/") : "", n:m.n,
         tip:[el("b", {}, m.mes), `${fmt(m.n)} añadidas · ${fmt(m.total)} en total`]})), {alto:170}),
@@ -118,12 +121,34 @@ async function cargarStats(silencioso = false) {  // silencioso: se queda lo de 
   }
   // tu año (según lo que añadiste cada año) + evolución mes a mes
   const anios = Object.keys(s.anios || {});
-  if (anios.length) grid.append(ancho(tuAnio(s, anios)));
+  if (anios.length) C.anio = ancho(tuAnio(s, anios));
   // curiosidades
-  grid.append(ancho(tarjeta("Curiosidades", "",
+  C.curios = (ancho(tarjeta("Curiosidades", "",
     el("div", {className:"curios"}, ...s.curiosidades.slice(0, Math.floor(s.curiosidades.length / 4) * 4).map(c => el("div", {className:"curio"}, el("div", {className:"k"}, c.t),
       el("div", {className:"v"}, c.id ? enlaceSpotify("track", c.id, c.v) : c.v),
       c.d ? el("div", {className:"d"}, c.d) : ""))))));
+  // por temas: cuándo es, quién y de dónde, cómo suena, popularidad, discos y cuándo la añades
+  const SECC = [["Cuándo es tu música", ["tiempo", "general_dec", "generos_dec", "edad", "duracion"]],
+    ["Quién y de dónde", ["mapa", "artistas", "quien"]],
+    ["Cómo suena", ["animo", "animo_dec", "ritmo", "tonos", "records"]],
+    ["Popularidad y géneros", ["mainstream", "nicho", "generos"]],
+    ["Tus discos", discos],
+    ["Cuándo la añades", ["anadidas", "anio"]],
+    ["", ["curios"]]];
+  for (const [t, ks] of SECC) {
+    const xs = ks.map(k => typeof k === "string" ? C[k] : k).filter(Boolean);
+    if (!xs.length) continue;
+    if (t) grid.append(el("h3", {className:"st-sec ancho"}, t));
+    // sin huecos: si una tarjeta de media anchura se queda sola en su fila, ocupa la fila entera
+    let suelta = 0;
+    xs.forEach((x, i) => {
+      if (x.classList.contains("ancho")) return;
+      if (suelta) { suelta = 0; return; }
+      const sig = xs[i + 1];
+      if (!sig || sig.classList.contains("ancho")) ancho(x); else suelta = 1;
+    });
+    grid.append(...xs);
+  }
   $("#stCuerpo").replaceChildren(...out);
 }
 $("#stLista").onchange = cargarStats;

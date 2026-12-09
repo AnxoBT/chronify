@@ -1,5 +1,11 @@
 # Cambios
 
+## v1.4.2 — 2026-12-09
+
+- **Estadísticas por temas**: las tarjetas van agrupadas (cuándo es tu música, quién y de dónde, cómo suena,
+  popularidad y géneros, tus discos, cuándo la añades), con las parecidas una al lado de otra y sin huecos en las filas.
+- Los géneros según Spotify ocupan todo el ancho en dos columnas, más fáciles de leer.
+
 ## v1.4.1 — 2026-12-03
 
 - **Crear lista en el móvil**: el móvil no puede pegar canciones en Spotify, así que guarda la lista con «guardar para

@@ -2,6 +2,12 @@
 
 English version of `CHANGELOG.md` (shown in the app's "What's new" window when the interface is in English).
 
+## v1.4.2 — 2026-12-09
+
+- **Statistics by topic**: cards are grouped (when your music is from, who and where from, how it sounds, popularity
+  and genres, your albums, when you add it), with similar ones side by side and no gaps in the rows.
+- Spotify genres take the full width in two columns, easier to read.
+
 ## v1.4.1 — 2026-12-03
 
 - **Create playlist on the phone**: the phone can't paste songs into Spotify, so save the playlist with "save for later"
