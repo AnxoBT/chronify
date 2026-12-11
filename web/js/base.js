@@ -36,7 +36,7 @@ document.querySelectorAll("#nav button").forEach(b => b.onclick = () => {
   const DURACION = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 230;
   let g = null;  // gesto en curso
   const bloquea = e => {
-    if (!(e instanceof Element) || e.closest(".mapa, input, select, textarea")) return true;
+    if (!(e instanceof Element) || e.closest(".mapa, .historia, input, select, textarea")) return true;
     for (let n = e; n && n !== document.body; n = n.parentElement)
       if (n.scrollWidth > n.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true;
     return false;

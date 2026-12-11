@@ -1,5 +1,14 @@
 # Cambios
 
+## v1.5.0 — 2026-12-11
+
+- **Resumen del año**: lo que añadiste a tus listas cada año, en historias a pantalla completa (toca para avanzar,
+  mantén pulsado para pausar): canciones y artistas nuevos, tu género y tu artista del año, tu mes más fuerte, el día
+  que más añadiste, tu canción del año, países y géneros nuevos, viaje en el tiempo y tu perfil del año (explorador,
+  fiel, ecléctico, nostálgico o siempre al día).
+- En Estadísticas, «Cómo cambia tu colección» con cada mes: el artista que más añadiste y la canción más conocida.
+- En el móvil, el botón atrás cierra el resumen sin salir de la app.
+
 ## v1.4.2 — 2026-12-09
 
 - **Estadísticas por temas**: las tarjetas van agrupadas (cuándo es tu música, quién y de dónde, cómo suena,

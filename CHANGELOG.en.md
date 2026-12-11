@@ -2,6 +2,15 @@
 
 English version of `CHANGELOG.md` (shown in the app's "What's new" window when the interface is in English).
 
+## v1.5.0 — 2026-12-11
+
+- **Year in review**: what you added to your playlists each year, as full-screen stories (tap to go on, hold to
+  pause): new songs and artists, your genre and artist of the year, your strongest month, the day you added the
+  most, your song of the year, new countries and genres, time travel and your profile of the year (explorer, loyal,
+  eclectic, nostalgic or always up to date).
+- In Statistics, «How your collection changes» with each month: the artist you added most and the best-known song.
+- On the phone, the back button closes the review without leaving the app.
+
 ## v1.4.2 — 2026-12-09
 
 - **Statistics by topic**: cards are grouped (when your music is from, who and where from, how it sounds, popularity

@@ -241,6 +241,47 @@ class TestEstadisticas(unittest.TestCase):
         self.assertEqual(s["top_artistas"][0]["nombre"], "Queen")
         self.assertEqual(s["anadidas"]["meses"][0]["n"], 1)
 
+    def test_resumen_del_anio(self):
+        """Resumen del año: géneros nuevos, el día que más añadiste y el artista/canción de cada mes."""
+        from unittest import mock
+        from core import estadisticas
+        datos = [("a", "Queen", "1975", ["rock"], 80, "2025-03-10T12:00:00Z"),
+                 ("b", "Queen", "1981", ["rock"], 60, "2026-02-04T12:00:00Z"),
+                 ("c", "Queen", "1986", ["rock", "glam rock"], 90, "2026-02-04T12:00:00Z"),
+                 ("d", "Estopa", "1999", ["rumba"], 40, "2026-02-20T12:00:00Z"),
+                 ("e", "Estopa", "2001", ["rumba"], 50, "2026-07-01T12:00:00Z")]
+        cat = {t: Pista(id=t, titulo=t, artistas=a, album="", fecha_spotify=f, generos=g, popularidad=p, duracion=180000)
+               for t, a, f, g, p, _ in datos}
+        L = listas(Mix=list(cat), Español=["d", "e"], Inglés=["a", "b", "c"], Friki=[])
+        for n, ts in (("Español", "de"), ("Inglés", "abc")):
+            L[norm(n)].anadidas = {t: x[5] for x in datos for t in ts if x[0] == t}
+        with mock.patch.object(estadisticas, "cache_json", return_value={}), \
+             mock.patch.object(estadisticas.A, "manuales", return_value={}):
+            s = estadisticas.calcular(L, cat, Fechas({"pistas": {}}), R)
+        y = s["anios"][2026]
+        self.assertEqual(y["n"], 4)
+        self.assertEqual(sorted(y["nuevos_generos"]), ["glam rock", "rumba"])  # rock ya estaba en 2025
+        self.assertEqual(y["n_nuevos_artistas"], 1)
+        self.assertEqual((y["dia"]["fecha"], y["dia"]["n"], y["dia"]["semana"]), ("04/02", 2, "miércoles"))
+        self.assertEqual(y["dias_activos"], 3)
+        self.assertEqual([(m["mes"], m["n"], m["artista"], m["cancion"]["id"]) for m in y["cada_mes"]],
+                         [(2, 3, "Queen", "c"), (7, 1, "Estopa", "e")])
+        self.assertEqual(y["generos_spotify"][0], {"nombre": "rock", "n": 2})
+        self.assertEqual(y["cancion_anio"]["id"], "c")  # la más conocida de las añadidas en 2026
+        self.assertEqual(s["anios"][2025]["cancion_anio"]["id"], "a")
+        self.assertEqual((y["n_artistas"], y["n_generos"], y["cancion_anio"]["seg"]), (2, 3, 180))
+        self.assertEqual(y["edad_media"], round((40 + 45 + 27 + 25) / 4, 1))
+        self.assertIsNone(y["personalidad"])  # con menos de 5 canciones no hay etiqueta
+
+    def test_personalidad(self):
+        from core.estadisticas import personalidad
+        self.assertIsNone(personalidad(4, 4, 4, 4, 0, 0, 0, 0))
+        self.assertEqual(personalidad(100, 90, 80, 20, 100, 30, 10, 10)["tipo"], "explorador")
+        self.assertEqual(personalidad(100, 10, 1, 80, 100, 20, 10, 10)["tipo"], "fiel")
+        self.assertEqual(personalidad(100, 60, 20, 15, 100, 90, 10, 10)["tipo"], "eclectico")
+        self.assertEqual(personalidad(100, 60, 20, 15, 100, 20, 10, 80)["tipo"], "al_dia")
+        self.assertEqual(personalidad(100, 60, 20, 15, 100, 20, 80, 10)["tipo"], "nostalgico")
+
 
 class TestOrdenarVarias(unittest.TestCase):
     """Ordenar varias listas en Spotify (simulado): lo no hecho queda apuntado para 'Seguir'."""

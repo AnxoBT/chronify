@@ -1,4 +1,4 @@
-// Pestaña Estadísticas: tarjetas, Tu año, evolución, países sin buscar
+// Pestaña Estadísticas: tarjetas, Resumen del año, evolución, países sin buscar
 let ST = null;
 async function cargarStats(silencioso = false) {  // silencioso: se queda lo de antes hasta tener lo nuevo (sin saltos)
   const sel = $("#stLista");
@@ -119,21 +119,23 @@ async function cargarStats(silencioso = false) {  // silencioso: se queda lo de 
         [...Array(24).keys()].map(h => h % 3 === 0 ? String(h) : ""),
         {tip:(f, h, v) => [el("b", {}, `${f.nombre} de ${h}:00 a ${h}:59`), `${fmt(v)} canciones`]}))));
   }
-  // tu año (según lo que añadiste cada año) + evolución mes a mes
+  // resumen del año (según lo que añadiste cada año) + evolución mes a mes de la colección
   const anios = Object.keys(s.anios || {});
   if (anios.length) C.anio = ancho(tuAnio(s, anios));
+  C.evolucion = ancho(tarjeta("Cómo cambia tu colección", "", evolucionTabla(s.evolucion || [])));
   // curiosidades
   C.curios = (ancho(tarjeta("Curiosidades", "",
     el("div", {className:"curios"}, ...s.curiosidades.slice(0, Math.floor(s.curiosidades.length / 4) * 4).map(c => el("div", {className:"curio"}, el("div", {className:"k"}, c.t),
       el("div", {className:"v"}, c.id ? enlaceSpotify("track", c.id, c.v) : c.v),
       c.d ? el("div", {className:"d"}, c.d) : ""))))));
-  // por temas: cuándo es, quién y de dónde, cómo suena, popularidad, discos y cuándo la añades
-  const SECC = [["Cuándo es tu música", ["tiempo", "general_dec", "generos_dec", "edad", "duracion"]],
+  // por temas: el resumen del año primero; luego cuándo es, quién y de dónde, cómo suena, popularidad, discos y cuándo la añades
+  const SECC = [["", ["anio"]],
+    ["Cuándo es tu música", ["tiempo", "general_dec", "generos_dec", "edad", "duracion"]],
     ["Quién y de dónde", ["mapa", "artistas", "quien"]],
     ["Cómo suena", ["animo", "animo_dec", "ritmo", "tonos", "records"]],
     ["Popularidad y géneros", ["mainstream", "nicho", "generos"]],
     ["Tus discos", discos],
-    ["Cuándo la añades", ["anadidas", "anio"]],
+    ["Cuándo la añades", ["anadidas", "evolucion"]],
     ["", ["curios"]]];
   for (const [t, ks] of SECC) {
     const xs = ks.map(k => typeof k === "string" ? C[k] : k).filter(Boolean);
@@ -155,21 +157,27 @@ $("#stLista").onchange = cargarStats;
 
 let ANIO_ELEGIDO = null;
 function tuAnio(s, anios) {
-  if (!ANIO_ELEGIDO || !s.anios[ANIO_ELEGIDO]) ANIO_ELEGIDO = anios[anios.length - 1];
-  const caja = tarjeta("Tu año", "Lo que añadiste a tus listas cada año: artistas, países y décadas que descubriste");
+  // por defecto el año en curso si ya has añadido algo; si no, el último con datos
+  const actual = String(new Date().getFullYear());
+  if (!ANIO_ELEGIDO || !s.anios[ANIO_ELEGIDO]) ANIO_ELEGIDO = s.anios[actual] ? actual : anios[anios.length - 1];
+  const caja = tarjeta("Resumen del año", "Lo que añadiste a tus listas cada año: artistas, países, géneros y décadas que descubriste");
   const pintar = () => {
     const a = s.anios[ANIO_ELEGIDO], y = Number(ANIO_ELEGIDO);
     const chips = el("div", {className:"row", style:"margin-bottom:12px"}, ...anios.map(x => el("button",
-      {className: x === ANIO_ELEGIDO ? "pri mini" : "mini", onclick: () => { ANIO_ELEGIDO = x; pintar(); }}, x)));
+      {className: x === ANIO_ELEGIDO ? "pri mini" : "mini", onclick: () => { ANIO_ELEGIDO = x; pintar(); }}, x)),
+      el("button", {className:"pri", style:"margin-left:auto", onclick: () => verHistoria(a, y)}, `▶ Ver tu ${y}`));
     const heroe = (v, k) => el("div", {className:"hero"}, el("div", {className:"v"}, v), el("div", {className:"k"}, k));
     const cancion = (k, p, extra) => el("div", {className:"curio"}, el("div", {className:"k"}, k),
       el("div", {className:"v"}, enlaceSpotify("track", p.id, p.t)),
       el("div", {className:"d"}, extra));
     const M = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+    const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
     caja.replaceChildren(caja.firstChild, caja.children[1], chips,
       el("div", {className:"heroes", style:"grid-template-columns:repeat(4,minmax(0,1fr))"},
         heroe(fmt(a.n), "canciones añadidas"), heroe(fmt(Math.round(a.minutos / 60)) + " h", "de música nueva"),
-        heroe(fmt(a.n_nuevos_artistas), "artistas que descubriste"), heroe(fmt(a.nuevos_paises.length), "países nuevos")),
+        heroe(fmt(a.n_nuevos_artistas), "artistas que descubriste"), heroe(fmt(a.nuevos_paises.length), "países nuevos"),
+        heroe(fmt(a.n_nuevos_generos), "géneros nuevos"), heroe(fmt(a.dias_activos), "días con canciones nuevas"),
+        heroe(a.dia.fecha, `el día que más añadiste: ${fmt(a.dia.n)}`), heroe(a.dia_semana.nombre, "tu día de la semana para añadir")),
       el("div", {className:"cols2"},
         el("div", {}, el("div", {className:"sub"}, "Los artistas que más añadiste"), hbar(a.artistas)),
         el("div", {}, el("div", {className:"sub"}, `Mes a mes (el que más: ${a.mes.nombre}, ${fmt(a.mes.n)})`),
@@ -177,17 +185,194 @@ function tuAnio(s, anios) {
       el("div", {className:"cols2", style:"margin-top:14px"},
         el("div", {}, el("div", {className:"sub"}, "De qué décadas eran"), hbar(a.decadas.map(d => ({nombre:d.decada, n:d.n})), {color:"var(--s1)"})),
         el("div", {}, el("div", {className:"sub"}, "A qué listas de género fueron"), hbar(a.generos, {color:"var(--s2)"}),
+          a.generos_spotify.length ? el("div", {className:"sub", style:"margin-top:14px"}, "Géneros de Spotify que más añadiste") : "",
+          a.generos_spotify.length ? hbar(a.generos_spotify, {color:"var(--s3)"}) : "",
           el("div", {className:"sub", style:"margin-top:14px"}, "Descubrimientos"),
           el("div", {className:"small"}, a.nuevos_artistas.length ? "Artistas: " + a.nuevos_artistas.join(", ") + (a.n_nuevos_artistas > a.nuevos_artistas.length ? "…" : "") : ""),
-          el("div", {className:"small", style:"margin-top:4px"}, a.nuevos_paises.length ? "Países: " + a.nuevos_paises.map(nombrePais).join(", ") : "Ningún país nuevo"))),
+          el("div", {className:"small", style:"margin-top:4px"}, a.nuevos_paises.length ? "Países: " + a.nuevos_paises.map(nombrePais).join(", ") : "Ningún país nuevo"),
+          el("div", {className:"small", style:"margin-top:4px"}, a.nuevos_generos.length ? "Géneros: " + a.nuevos_generos.join(", ") + (a.n_nuevos_generos > a.nuevos_generos.length ? "…" : "") : "Ningún género nuevo"))),
+      el("div", {style:"margin-top:14px"}, el("div", {className:"sub"}, "Cada mes: el artista que más añadiste y la canción más conocida de las nuevas"),
+        el("div", {style:"overflow-x:auto"}, el("table", {}, el("thead", {}, el("tr", {}, ...["Mes", "Canciones", "Artista del mes", "Canción del mes"].map(h => el("th", {}, h)))),
+          el("tbody", {}, ...a.cada_mes.map(m => el("tr", {}, el("td", {}, MESES[m.mes - 1]), el("td", {}, fmt(m.n)),
+            el("td", {}, m.artista ? `${m.artista} (${fmt(m.n_artista)})` : "–"), el("td", {}, enlaceSpotify("track", m.cancion.id, m.cancion.t)))))))),
       el("div", {className:"curios", style:"margin-top:14px"},
         cancion("La primera que añadiste", a.primera, a.primera.d), cancion("La última", a.ultima, a.ultima.d),
         a.antigua ? cancion("La más antigua que añadiste", a.antigua, String(a.antigua.anio)) : "",
-        a.reciente ? cancion("La más nueva que añadiste", a.reciente, `${a.reciente.anio} · ${fmt(a.del_anio)} salieron ese año o el anterior`) : ""),
-      evolucionTabla(s.evolucion || []));
+        a.reciente ? cancion("La más nueva que añadiste", a.reciente, `${a.reciente.anio} · ${fmt(a.del_anio)} salieron ese año o el anterior`) : ""));
   };
   pintar();
   return caja;
+}
+
+// Resumen del año a pantalla completa: una idea por diapositiva, avanza sola cada 7 s (barras arriba).
+// Tocar el tercio izquierdo = atrás, el resto = adelante; mantener pulsado = pausa. Flechas/espacio y Esc o ✕ para cerrar.
+// Los textos van en nodos aparte de las cifras para que idioma.js los traduzca tal cual. Sin imágenes: Exportify no trae
+// portadas ni fotos, así que las "portadas" y los avatares se dibujan con el nombre (color e iniciales).
+const PERFILES = {
+  explorador: ["Espíritu explorador", "Este año fuiste a por artistas que no conocías."],
+  fiel: ["Fidelidad total", "Pocos artistas, muchas canciones: sabes lo que te gusta."],
+  eclectico: ["Oído ecléctico", "Saltas de un género a otro sin despeinarte."],
+  nostalgico: ["Alma nostálgica", "Lo tuyo son las canciones de hace décadas."],
+  al_dia: ["Siempre al día", "Añades las canciones casi en cuanto salen."],
+};
+function verHistoria(a, y) {
+  const QUIETO = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const M = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const tono = t => [...String(t)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  const iniciales = t => String(t).replace(/\(.*?\)|\[.*?\]/g, "").split(/\s+/).filter(w => /\w/.test(w)).slice(0, 2).map(w => [...w][0].toUpperCase()).join("");
+  const redondo = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
+  // cifra que sube desde 0 al abrir la diapositiva (solo el número: el texto va en otro nodo)
+  // anio: sin separador de miles (1958, no 1.958)
+  const num = (n, d = 0, anio = false) => {
+    const e = el("span", {className:"h-num"}, anio ? String(QUIETO ? n : 0) : fmt(QUIETO ? n : 0));
+    Object.assign(e.dataset, {n, d, anio: anio ? 1 : ""});
+    return e;
+  };
+  const pre = t => el("div", {className:"h-pre"}, t), post = t => el("div", {className:"h-post"}, t);
+  const grande = (...v) => el("div", {className:"h-grande"}, ...v);
+  const titular = (...v) => el("div", {className:"h-grande texto"}, ...v);
+  const cifra = (n, t, d = 0) => el("div", {className:"h-d"}, el("b", {}, num(n, d)), " ", el("span", {}, t));
+  const avatar = t => el("span", {className:"h-av", style:`--h:${tono(t)}`}, iniciales(t) || "♪");
+  const lista = (xs, caras = true) => el("ol", {className:"h-lista"}, ...xs.map(x => el("li", {},
+    caras ? avatar(x.nombre) : el("span", {className:"h-punto", style:`--h:${tono(x.nombre)}`}), el("span", {}, x.nombre), el("b", {}, num(x.n)))));
+  const chips = xs => el("div", {className:"h-chips"}, ...xs.map(g => el("span", {}, g)));
+  const cancion = p => enlaceSpotify("track", p.id, p.t);
+  const portada = p => el("div", {className:"h-portada", style:`--h:${tono(p.t)}`}, el("span", {}, iniciales(p.titulo || p.t)), el("i"));
+  const barrasH = xs => {  // barras horizontales animadas (décadas)
+    const max = Math.max(1, ...xs.map(x => x.n));
+    return el("div", {className:"h-hbarras"}, ...xs.map(x => el("div", {className:"h-hb"}, el("span", {}, x.nombre),
+      el("div", {}, el("i", {style:`--w:${100 * x.n / max}%`})), el("b", {}, num(x.n)))));
+  };
+  const generos = a.generos_spotify.length ? a.generos_spotify : a.generos;  // de Spotify o, si no hay, tus listas de género
+  const mesTop = a.cada_mes.find(m => m.mes === MESES.indexOf(a.mes.nombre) + 1);
+  const dec = a.decadas.length ? a.decadas.reduce((x, d) => d.n > x.n ? d : x) : null;
+  const ahora = new Date(), enCurso = y === ahora.getFullYear();
+  const semanas = (enCurso ? Math.max(1, (ahora - new Date(y, 0, 1)) / 864e5) : 365) / 7;
+  const horas = a.minutos / 60;
+  const top5 = a.artistas.slice(0, 5).reduce((x, b) => x + b.n, 0);
+  const perfil = a.personalidad && PERFILES[a.personalidad.tipo];
+  const datoPerfil = !a.personalidad ? null : {
+    explorador: () => cifra(Math.round(100 * a.n_nuevos_artistas / Math.max(1, a.n_artistas)), "% de tus artistas eran nuevos"),
+    fiel: () => cifra(Math.round(100 * top5 / a.n), "% de tus canciones son de tus 5 artistas favoritos"),
+    eclectico: () => cifra(a.n_generos, "géneros distintos"),
+    nostalgico: () => cifra(a.edad_media, "años de media tenían tus canciones al añadirlas", 1),
+    al_dia: () => cifra(a.del_anio, "canciones recién salidas"),
+  }[a.personalidad.tipo];
+  const tiempo = (k, p) => p ? el("div", {className:"h-tiempo"}, el("div", {className:"h-pre"}, k), el("div", {className:"h-anio"}, num(p.anio, 0, true)),
+    el("div", {}, cancion(p))) : "";
+
+  // [colores de fondo, contenido]
+  const D = [
+    [0, () => [pre("Resumen del año"), grande(String(y)), post("Lo que añadiste a tus listas, canción a canción"),
+      el("div", {className:"h-pista"}, "Toca para avanzar · mantén pulsado para pausar")]],
+    [1, () => [pre("Este año añadiste"), grande(num(a.n)), post("canciones nuevas a tus listas"),
+      cifra(a.dias_activos, "días con canciones nuevas"), cifra(redondo(a.n / semanas), "canciones por semana de media", 1)]],
+    [2, () => [pre("Eso es"), grande(num(horas >= 2 ? Math.round(horas) : a.minutos), el("small", {}, horas >= 2 ? " h" : " min")), post("de música nueva"),
+      el("div", {className:"h-comparas"},
+        el("div", {}, el("b", {}, num(redondo(a.minutos / 1440), 1)), el("span", {}, "días seguidos de música")),
+        el("div", {}, el("b", {}, num(Math.round(a.minutos / 45))), el("span", {}, "discos de 45 minutos")),
+        a.cancion_anio.seg ? el("div", {}, el("b", {}, num(Math.round(a.minutos * 60 / a.cancion_anio.seg))), el("span", {}, "veces tu canción del año")) : "")]],
+    [3, () => {
+      const max = Math.max(1, ...a.por_mes);
+      return [pre("Mes a mes"), el("div", {className:"h-meses"}, ...a.por_mes.map((n, i) => el("div", {className: i + 1 === MESES.indexOf(a.mes.nombre) + 1 ? "h-mes top" : "h-mes"},
+          el("b", {}, n ? fmt(n) : ""), el("div", {}, el("i", {style:`--h:${100 * n / max}%;--i:${i}`})), el("span", {}, M[i])))),
+        el("div", {className:"h-pre", style:"margin-top:22px"}, "Tu mes más fuerte"), titular(a.mes.nombre), cifra(a.mes.n, "canciones añadidas"),
+        mesTop && mesTop.artista ? el("div", {className:"h-d"}, el("span", {}, "Artista del mes"), ": ", el("b", {}, mesTop.artista)) : ""];
+    }],
+    [4, () => [pre("El día que más añadiste"), grande(a.dia.fecha), post(a.dia.semana), cifra(a.dia.n, "canciones añadidas"),
+      el("div", {className:"h-d"}, el("span", {}, "tu día de la semana para añadir"), ": ", el("b", {}, a.dia_semana.nombre))]],
+    [5, () => [pre("Descubriste"), grande(num(a.n_nuevos_artistas)), post("artistas nuevos"), cifra(a.n_artistas, "artistas distintos en total"),
+      a.artistas.length ? el("div", {className:"h-sub"}, "Los artistas que más añadiste") : "", lista(a.artistas.slice(0, 5))]],
+    generos.length && [0, () => [pre(a.generos_spotify.length ? "Tu género del año" : "Tu lista de género del año"), titular(generos[0].nombre),
+      cifra(generos[0].n, "canciones añadidas"), lista(generos.slice(1, 6), false)]],
+    a.n_nuevos_generos && [1, () => [pre("Géneros nuevos para ti"), grande(num(a.n_nuevos_generos)), chips(a.nuevos_generos)]],
+    dec && [2, () => [pre("Tu década favorita"), grande(dec.decada), cifra(dec.n, "canciones añadidas"),
+      barrasH(a.decadas.map(d => ({nombre:d.decada, n:d.n}))),
+      a.edad_media != null ? cifra(a.edad_media, "años de media tenían tus canciones al añadirlas", 1) : ""]],
+    (a.antigua || a.reciente) && [3, () => [pre("Viaje en el tiempo"), el("div", {className:"h-tiempos"},
+      tiempo("La más antigua que añadiste", a.antigua), tiempo("La más nueva que añadiste", a.reciente)),
+      cifra(a.del_anio, "canciones recién salidas")]],
+    a.nuevos_paises.length && [4, () => [pre("Países nuevos en tus listas"), grande(num(a.nuevos_paises.length)), chips(a.nuevos_paises.map(nombrePais))]],
+    [5, () => [pre("Tu canción del año"), portada(a.cancion_anio), el("div", {className:"h-titulo"}, cancion(a.cancion_anio)),
+      post("La más conocida de las que añadiste")]],
+    perfil && [0, () => [pre("Tu perfil del año"), el("div", {className:"h-perfil"}, perfil[0]), post(perfil[1]), datoPerfil()]],
+    [1, () => [el("div", {className:"h-poster"},
+      el("div", {className:"h-poster-cab"}, el("img", {src: (document.querySelector(".logo img") || {}).src || "", alt:""}), el("b", {}, "Chronify"),
+        el("span", {}, "Resumen del año"), el("span", {className:"h-poster-anio"}, String(y))),
+      perfil ? el("div", {className:"h-poster-perfil"}, perfil[0]) : "",
+      el("div", {className:"h-rejilla"}, ...[[num(a.n), "canciones añadidas"], [el("span", {}, num(Math.round(horas)), " h"), "de música nueva"],
+        [num(a.n_nuevos_artistas), "artistas que descubriste"], [num(a.n_nuevos_generos), "géneros nuevos"]]
+        .map(([v, k]) => el("div", {}, el("div", {className:"v"}, v), el("div", {className:"k"}, k)))),
+      el("div", {className:"h-poster-cols"},
+        el("div", {}, el("div", {className:"k"}, "Tus artistas"), el("ol", {}, ...a.artistas.slice(0, 3).map(x => el("li", {}, x.nombre)))),
+        el("div", {}, el("div", {className:"k"}, "Tu canción del año"), el("div", {className:"v"}, cancion(a.cancion_anio)),
+          el("div", {className:"k", style:"margin-top:10px"}, "Tu mes más fuerte"), el("div", {className:"v"}, a.mes.nombre),
+          generos[0] ? el("div", {className:"k", style:"margin-top:10px"}, "Tu género del año") : "", generos[0] ? el("div", {className:"v"}, generos[0].nombre) : "")))]],
+  ].filter(Boolean);
+
+  const barras = el("div", {className:"h-barras"});
+  const caja = el("div", {className:"historia"});
+  caja.setAttribute("role", "dialog");
+  caja.setAttribute("aria-modal", "true");
+  const cerrarB = el("button", {className:"h-cerrar", title:"Cerrar", onclick: () => cerrar()}, "✕");
+  let i = 0, pulsado = null;
+  const contar = raiz => {
+    for (const e of raiz.querySelectorAll(".h-num")) {
+      const n = Number(e.dataset.n), d = Number(e.dataset.d), t0 = performance.now(), dur = 1100;
+      const f = e.dataset.anio ? String : fmt;
+      if (QUIETO) { e.textContent = f(n); continue; }
+      const paso = t => {
+        const x = Math.min(1, Math.max(0, (t - t0) / dur)), v = n * (1 - (1 - x) ** 3);  // el primer fotograma puede ser anterior a t0
+        e.textContent = f(x < 1 ? (d ? redondo(v, d) : Math.round(v)) : n);
+        if (x < 1 && e.isConnected) requestAnimationFrame(paso);
+      };
+      requestAnimationFrame(paso);
+    }
+  };
+  const ir = n => {
+    if (n < 0) n = 0;
+    if (n >= D.length) return cerrar();
+    i = n;
+    barras.replaceChildren(...D.map((_, k) => el("div", {className: k < i ? "h-barra hecha" : k === i ? "h-barra on" : "h-barra"}, el("i"))));
+    // la última se queda puesta (se cierra con ✕, Esc o tocando adelante)
+    if (i < D.length - 1) barras.children[i].firstChild.addEventListener("animationend", () => ir(i + 1), {once:true});
+    const centro = el("div", {className:"h-centro"}, ...D[i][1]());
+    [...centro.children].forEach((c, k) => c.style.setProperty("--i", k));  // entrada escalonada
+    const diapo = el("div", {className:`h-diapo h-g${D[i][0]}`}, el("i", {className:"h-blob b1"}), el("i", {className:"h-blob b2"}), el("i", {className:"h-blob b3"}),
+      el("div", {className:"h-scroll"}, centro));
+    caja.replaceChildren(barras, cerrarB, diapo);
+    contar(diapo);
+    requestAnimationFrame(() => requestAnimationFrame(() => diapo.classList.add("lista")));  // arranca las barras de las gráficas
+  };
+  const tecla = e => {
+    if (e.key === "Escape") cerrar();
+    else if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); ir(i + 1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); ir(i - 1); }
+  };
+  function cerrar() { removeEventListener("keydown", tecla); caja.remove(); document.body.style.overflow = ""; window.cerrarHistoria = null; }
+  window.cerrarHistoria = cerrar;  // el botón atrás del móvil la cierra (atrasApp)
+  // mantener pulsado pausa; un toque corto pasa de diapositiva (salvo en enlaces y botones)
+  caja.addEventListener("pointerdown", e => {
+    if (e.target.closest("a, button")) return;
+    pulsado = {t: Date.now(), x: e.clientX};
+    caja.classList.add("pausa");
+  });
+  const soltar = e => {
+    if (!pulsado) return;
+    caja.classList.remove("pausa");
+    const corto = Date.now() - pulsado.t < 250, x = pulsado.x;
+    pulsado = null;
+    if (corto && e.type === "pointerup") ir(x < innerWidth / 3 ? i - 1 : i + 1);
+  };
+  caja.addEventListener("pointerup", soltar);
+  caja.addEventListener("pointercancel", soltar);
+  caja.addEventListener("contextmenu", e => e.preventDefault());  // mantener pulsado en el móvil no abre menús
+  addEventListener("keydown", tecla);
+  document.activeElement?.blur();  // que el espacio no vuelva a pulsar el botón que lo abrió
+  document.body.style.overflow = "hidden";
+  document.body.append(caja);
+  ir(0);
 }
 
 // fotos mensuales de Mix (o de la lista principal): cómo cambia la colección (aparece a partir del segundo mes)
@@ -315,3 +500,9 @@ async function vigilarDiscos() {
   else if (DISC_ACTIVO) { DISC_ACTIVO = false; refrescarStatsLuego(); }
 }
 let DISC_ACTIVO = false, DISC_VUELTAS = 0, DISC_TIMER = null;
+
+// botón atrás del móvil (MainActivity): primero cierra el resumen del año si está abierto; true = ya hecho
+function atrasApp() {
+  if (window.cerrarHistoria) { window.cerrarHistoria(); return true; }
+  return false;
+}
