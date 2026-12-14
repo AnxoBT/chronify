@@ -4,7 +4,7 @@ Herramienta (repo público desde la v1.6.0) para ordenar listas de Spotify por *
 pone Spotify) y comprobar que las listas cuadran entre sí. Nació para las listas del usuario (dueño del repo), pero
 desde la v1.5.0 **sirve para cualquiera**: sin configurar nada ordena cualquier lista; la estructura de listas
 (Mix, épocas, géneros…) se configura en Ajustes → Tus listas. Nada del código puede dar por hecho nombres de listas. Hermano del proyecto
-`tri-sync` (AnxoBT/tri-sync): misma infraestructura y estilo.
+`unisync` (AnxoBT/unisync, antes Tri-Sync): misma infraestructura y estilo.
 
 ## Reglas del usuario
 
@@ -315,7 +315,7 @@ dispositivo con Chronify (puede haber un emulador conectado).
 
 ## Guía de inicio
 
-Ventana de 4 pasos (`#guia` en index.html, lógica al final de `app.js`, estilos `.guia`/`.gpaso` como en tri-sync): sale
+Ventana de 4 pasos (`#guia` en index.html, lógica al final de `app.js`, estilos `.guia`/`.gpaso` como en UniSync): sale
 la primera vez en cada dispositivo (`localStorage chronify_guia`), con idioma en el primer paso (al cambiarlo se recarga y
 sigue abierta: `sessionStorage chronify_guia_abierta`); **Ver la guía de inicio** en Ajustes. Aparte, sin listas,
 Resumen enseña la caja `#bienvenida` con los pasos y botones directos.

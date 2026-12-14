@@ -20,23 +20,23 @@
 
 <br>
 
-<p align="center">Sort your Spotify playlists by the <b>real</b> release date of every song, and check that your playlists add up.</p>
+<p align="center">Three things for your Spotify music: <b>sort</b> your playlists by real release date, <b>create</b> new ones by genre and years, and see your <b>statistics</b>.</p>
 
 <p align="center"><a href="https://anxobt.github.io/chronify/"><b>Open the web app</b></a> · <a href="https://github.com/AnxoBT/chronify/releases/latest"><b>Download</b></a> (Windows / Mac / Linux zip · Android APK)</p>
 
 <table>
   <tr>
     <td width="33%" valign="top">
-      <h3>📅 Real dates</h3>
-      Spotify shows the date of the remaster or compilation you saved. Chronify uses the date the song first came out (single included), from verified dates and MusicBrainz, and sorts your playlists by it.
+      <h3>📅 Sort</h3>
+      Sorts your Spotify playlists by the date each song <b>really</b> came out (single included), not the date of the remaster or compilation you saved. It also checks that your playlists add up: duplicates, wrong era, live or remix versions.
     </td>
     <td width="33%" valign="top">
-      <h3>✅ Playlists that add up</h3>
-      Tell it what each playlist is (an "everything" mix, eras, genres) and it finds what is missing, duplicated, in the wrong era, or a live/remix version you didn't mean to save.
+      <h3>➕ Create</h3>
+      Builds new playlists from your songs by genre and/or years (e.g. 80s rock), without duplicates and already sorted by real date. Save them to rebuild them later.
     </td>
     <td width="33%" valign="top">
-      <h3>📊 Your music, in numbers</h3>
-      World map of your artists, years and decades, top artists, genres, mood, tempo, "your year" and how your collection changes month by month.
+      <h3>📊 Statistics</h3>
+      Your music in numbers: world map of your artists, years and decades, top artists, genres, mood, tempo, albums, and your year in review as full-screen stories.
     </td>
   </tr>
 </table>
@@ -49,18 +49,25 @@
   <img src="docs/screenshots/en_sort.png" width="32%" alt="Sort">
 </p>
 <p align="center">
+  <img src="docs/screenshots/en_create.png" width="32%" alt="Create playlist">
   <img src="docs/screenshots/en_dates.png" width="32%" alt="Dates">
-  <img src="docs/screenshots/en_stats.png" width="32%" alt="Statistics">
+  <img src="docs/screenshots/en_stats.png" width="32%" alt="Statistics: world map">
+</p>
+<p align="center">
+  <img src="docs/screenshots/en_year.png" width="32%" alt="Year in review">
   <img src="docs/screenshots/en_albums.png" width="32%" alt="Album statistics">
 </p>
 <p align="center"><sub>Screenshots made with sample playlists of well-known songs.</sub></p>
 
 <details>
-<summary><b>Tour of the app (GIF)</b></summary>
+<summary><b>Animations (GIF)</b></summary>
 <br>
 <p align="center">
   <img src="docs/screenshots/en_tour.gif" width="49%" alt="Tour of the app (GIF)">
   <img src="docs/screenshots/en_stats_scroll.gif" width="49%" alt="Scrolling through the statistics">
+</p>
+<p align="center">
+  <img src="docs/screenshots/en_year.gif" width="32%" alt="Your year in review as stories (GIF)">
 </p>
 </details>
 
@@ -213,23 +220,23 @@ released under the same licence, with its source code.
 
 <br>
 
-<p align="center">Ordena tus listas de Spotify por la fecha <b>real</b> de cada canción y comprueba que tus listas cuadran.</p>
+<p align="center">Tres cosas para tu música de Spotify: <b>ordenar</b> tus listas por fecha real, <b>crear</b> listas nuevas por género y años, y ver tus <b>estadísticas</b>.</p>
 
 <p align="center"><a href="https://anxobt.github.io/chronify/"><b>Abrir la web</b></a> · <a href="https://github.com/AnxoBT/chronify/releases/latest"><b>Descargar</b></a> (zip de Windows / Mac / Linux · APK de Android)</p>
 
 <table>
   <tr>
     <td width="33%" valign="top">
-      <h3>📅 Fechas reales</h3>
-      Spotify enseña la fecha del remaster o del recopilatorio que guardaste. Chronify usa la de la primera publicación (incluido el single), de fechas verificadas y MusicBrainz, y ordena tus listas por ella.
+      <h3>📅 Ordenar</h3>
+      Ordena tus listas de Spotify por la fecha en que <b>de verdad</b> salió cada canción (incluido el single), no la del remaster o recopilatorio que guardaste. Además comprueba que tus listas cuadran: repetidas, época equivocada, directos o remixes.
     </td>
     <td width="33%" valign="top">
-      <h3>✅ Listas que cuadran</h3>
-      Dile qué es cada lista (un Mix con todo, épocas, géneros) y encuentra lo que falta, lo repetido, lo que está en la época equivocada o una versión en directo o remix que no querías.
+      <h3>➕ Crear</h3>
+      Crea listas nuevas con tus canciones por género y/o años (p. ej. rock de los 80), sin repetidas y ya ordenadas por fecha real. Guárdalas para rehacerlas cuando quieras.
     </td>
     <td width="33%" valign="top">
-      <h3>📊 Tu música en cifras</h3>
-      Mapa del mundo de tus artistas, años y décadas, artistas, géneros, ánimo, ritmo, "tu año" y cómo cambia tu colección mes a mes.
+      <h3>📊 Estadísticas</h3>
+      Tu música en cifras: mapa del mundo de tus artistas, años y décadas, artistas, géneros, ánimo, ritmo, discos y el resumen de tu año en historias a pantalla completa.
     </td>
   </tr>
 </table>
@@ -240,18 +247,25 @@ released under the same licence, with its source code.
   <img src="docs/screenshots/es_sort.png" width="32%" alt="Ordenar">
 </p>
 <p align="center">
+  <img src="docs/screenshots/es_create.png" width="32%" alt="Crear lista">
   <img src="docs/screenshots/es_dates.png" width="32%" alt="Fechas">
-  <img src="docs/screenshots/es_stats.png" width="32%" alt="Estadísticas">
+  <img src="docs/screenshots/es_stats.png" width="32%" alt="Estadísticas: mapa del mundo">
+</p>
+<p align="center">
+  <img src="docs/screenshots/es_year.png" width="32%" alt="Resumen del año">
   <img src="docs/screenshots/es_albums.png" width="32%" alt="Estadísticas de discos">
 </p>
 <p align="center"><sub>Capturas hechas con listas de ejemplo de canciones conocidas.</sub></p>
 
 <details>
-<summary><b>Recorrido por la app (GIF)</b></summary>
+<summary><b>Animaciones (GIF)</b></summary>
 <br>
 <p align="center">
   <img src="docs/screenshots/es_tour.gif" width="49%" alt="Recorrido por la app (GIF)">
   <img src="docs/screenshots/es_stats_scroll.gif" width="49%" alt="Recorrido por las estadísticas">
+</p>
+<p align="center">
+  <img src="docs/screenshots/es_year.gif" width="32%" alt="El resumen de tu año en historias (GIF)">
 </p>
 </details>
 

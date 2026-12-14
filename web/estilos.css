@@ -22,7 +22,7 @@
   .hstat { margin-left:auto; color:var(--muted); font-size:12px; }
   section { display:none; padding:18px 0 40px; } section.on { display:block; }
   #carpetas, code { overflow-wrap:anywhere; }  /* rutas largas sin espacios: que no ensanchen la página en el móvil */
-  /* guía de inicio (como en tri-sync) */
+  /* guía de inicio (como en UniSync) */
   .guia { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; place-items:center; z-index:40; padding:16px; }
   .guia.on { display:grid; }
   .gcaja { background:var(--panel); border:1px solid var(--line); border-radius:16px; width:min(440px,100%);
