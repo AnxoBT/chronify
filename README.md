@@ -178,7 +178,7 @@ python app.py                                   # desktop (own window; --navegad
 python -m unittest discover -s tests -t .       # tests (offline)
 python -m tools.generar_web                     # web version in salida/web (python -m http.server -d salida/web)
 cd android && ./gradlew assembleRelease         # Android APK (JDK 17 + Android SDK)
-python -m tools.publicar                        # release: tests, APK, shared knowledge, tag, zip, GitHub release
+python -m tools.publicar                        # release: tests, APK, tag, zip, GitHub release
 ```
 
 The web version is published to GitHub Pages by `.github/workflows/web.yml` on every release.
