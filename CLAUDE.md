@@ -14,8 +14,9 @@ desde la v1.5.0 **sirve para cualquiera**: sin configurar nada ordena cualquier 
 - Commits estilo Conventional Commits en español (`feat: …`, `fix: …`, `chore: …`).
 - Sin IA en la app: todo determinista (reglas + MusicBrainz + correcciones manuales).
 - Solo librería estándar de Python 3.10+. No añadir dependencias sin consultar.
-- Datos personales (CSV, txt, `.env`, caché, **`rules.json`**) nunca al repo. `fechas.json`, `artistas.json` y
-  `conocimiento/` **sí** se versionan: es conocimiento verificado que viaja con cada versión a todos los usuarios.
+- Datos personales (CSV, txt, `.env`, caché, **`rules.json`**, **`fechas.json`, `artistas.json`, `conocimiento/`**) nunca
+  al repo ni en las releases (APK, zip, web). Desde la 1.5.2 las fechas y los artistas no se versionan: revelaban la
+  biblioteca del usuario. Solo viven en sus dispositivos y se pasan con la sincronización.
 
 ## Cómo funciona
 
@@ -132,7 +133,7 @@ idiomas, ánimo (valencia × energía de Exportify), BPM, tonalidades, popularid
 MusicBrainz los artistas pendientes (1/s, `cache/artistas_mb.json`): país = lugar de nacimiento/formación
 (`begin-area` subiendo por "parte de" hasta el país, `cache/areas_mb.json`; Rihanna → BB), si no el país de
 MusicBrainz; búsqueda por nombre **o alias**; homónimos se desempatan buscando una de tus canciones. Correcciones
-a mano en `artistas.json` (se versiona). "Lo más de nicho" usa los oyentes de ListenBrainz
+a mano en `artistas.json` (personal, no se versiona). "Lo más de nicho" usa los oyentes de ListenBrainz
 (`api.listenbrainz.org/1/popularity/artist`, lotes de 200 mbids, `cache/oyentes_lb.json`): la popularidad de
 Spotify es por copia de la canción y no vale (una reedición de un éxito sale con 0–5; eso se avisa como
 "copia poco escuchada" en Comprobaciones). La UI: cifras en una fila, tarjetas de media anchura siempre por
@@ -144,8 +145,7 @@ del disco + primer artista (sin tildes/mayúsculas/signos); mismo nombre y fecha
 artistas (uno solo, no se busca). Total de canciones, duración, tipo y año salen de MusicBrainz con el botón "Buscar discos
 en MusicBrainz" (`/api/discos`, estado `DISC`, 2 peticiones por disco: búsqueda de `release` + `release/{id}?inc=recordings`;
 edición normal = nº de canciones más repetido; "(Deluxe…)" = la de ese nombre o la más larga; sin DVD/vídeo) →
-`cache/musicbrainz.json` con clave `disco1|artista|disco` ("" = no encontrado), así viaja en `conocimiento/` y en la
-sincronización. Sin MusicBrainz, un disco que se llama como una de tus 1–2 canciones cuenta como single. Porcentajes,
+`cache/musicbrainz.json` con clave `disco1|artista|disco` ("" = no encontrado), así viaja en la sincronización. Sin MusicBrainz, un disco que se llama como una de tus 1–2 canciones cuenta como single. Porcentajes,
 completos, más largos/cortos solo con total conocido (rankings de duración/canciones: solo `Album`, sin singles/EP/varios).
 
 ## Comandos
@@ -175,7 +175,7 @@ web/server.py          servidor stdlib, API JSON (/api/estado, /api/txt, /api/fe
 web/index.html         UI: solo el HTML (sin frameworks); estilos en web/estilos.css
 web/js/                base.js (el(), api, toast), graficas.js (SVG, mapa), estadisticas.js, app.js, inicio.js
                        (arranque, el último). Scripts clásicos con ámbito global compartido; DOM con el(), nunca innerHTML
-core/conocimiento.py   conocimiento/ (países, áreas, oyentes, fechas MB) → caché local al arrancar; exportar() al publicar
+core/conocimiento.py   conocimiento/ local (si existe) → caché local al arrancar; ya no se publica
 core/copia.py          copia de seguridad (.env, cache/, data/, clave del APK) en Documentos/Chronify copias
 tools/                 scripts puntuales
 tests/                 unittest, sin red
@@ -213,10 +213,8 @@ data/ cache/ salida/   locales, ignorados por git
 
 ## Versiones y actualizaciones
 
-- `core/version.py`: `VERSION` y `REPO`. `tools.publicar` además exporta la caché de MusicBrainz/ListenBrainz de este PC a
-  `conocimiento/` (`core/conocimiento.exportar`) y la commitea si cambió; al arrancar, `conocimiento.sembrar()` añade a la
-  caché local lo que falte (lo local manda; solo trabaja si cambia la huella de `conocimiento/`). Release = sincronizar con el móvil (para que `fechas.json` lleve lo cambiado
-  allí), subir `VERSION`, entrada en CHANGELOG, commit y **`python -m tools.publicar`** (tests, APK firmado, tag,
+- `core/version.py`: `VERSION` y `REPO`. `tools.publicar` ya **no** exporta `conocimiento/` (carpeta local; si existe,
+  `conocimiento.sembrar()` la añade a la caché al arrancar). Release = subir `VERSION`, entrada en CHANGELOG, commit y **`python -m tools.publicar`** (tests, APK firmado, tag,
   `git archive` del zip y `gh release create` con el zip del PC y el APK del móvil).
 - `core/actualizar.py`: consulta `releases/latest` (repo privado: token de `.env GITHUB_TOKEN`, `gh auth token`
   o `git credential fill` sin ventanas). Instala el zip encima sin tocar `.env`, `cache/`, `data/`, `salida/`
@@ -238,8 +236,8 @@ data/ cache/ salida/   locales, ignorados por git
   `adb forward tcp:8780 tcp:8766`. Firma: clave propia `~/.android/chronify-release.jks` (datos en
   `android/keystore.properties`, ignorado por git; **hay que conservarla**: con otra clave el móvil no instala
   la actualización encima y habría que desinstalar). Debug y release firman igual.
-- El APK solo lleva `core/`, `web/`, `conocimiento/`, `fechas.json`, `reglas.defecto.json`, `artistas.json` (tarea `copiarPython`): **nunca**
-  `.env`, caché ni CSV. Versión = `core/version.py` (versionCode = MA*10000+MI*100+PA).
+- El APK solo lleva `core/`, `web/`, `reglas.defecto.json` y los CHANGELOG (tarea `copiarPython`): **nunca**
+  `.env`, caché, CSV, `fechas.json`, `artistas.json` ni `conocimiento/`. Versión = `core/version.py` (versionCode = MA*10000+MI*100+PA).
 - `config.DATOS` (variable `CHRONIFY_DATOS`): carpeta de datos modificables; en el PC = la del programa, en
   Android = `files/datos`. La primera vez se siembra con los JSON del APK; en cada versión nueva
   `actualizar.fusionar_semillas()` fusiona los del APK con los del móvil.
@@ -283,7 +281,7 @@ Lo que no está en GitHub: `.env`, `cache/` (menos `actualizacion/` y el log), `
 
 Para iPhone y cualquier navegador, sin servidor: GitHub Pages (`.github/workflows/web.yml`, en cada release).
 - `tools/generar_web.py` → `salida/web`: index.html con rutas relativas + `js/web.js` delante, `chronify-py.zip`
-  (core/, web/server.py, web/navegador.py, fechas/artistas/reglas.defecto, conocimiento/), `sw.js`, manifest e iconos.
+  (core/, web/server.py, web/navegador.py, reglas.defecto, CHANGELOG; nada personal), `sw.js`, manifest e iconos.
 - `js/web.js` (página): sustituye `fetch` para `/api/…`, `/spotify/login`, `/callback` → worker. Mientras el worker
   ejecuta una tarea larga no atiende: los GET de estado (`/api/spotify|mb|artistas`) salen de las "fotos" que manda
   Python y el resto de GET de la última respuesta; los POST dan 409 salvo cancelar. Enlaces `/api/txt` → descarga.

@@ -86,8 +86,8 @@
   Exportify zip goes to the other side, whichever device you imported it on
 - **What's new**: after an update, a short summary of the changes ([CHANGELOG.en.md](CHANGELOG.en.md))
 - Swipe left/right on the phone to change tab
-- **Shared knowledge**: verified dates and artist countries ship with every version, so nobody starts from
-  scratch. What you correct always wins over what a new version brings
+- **Your data stays yours**: verified dates, artist countries and MusicBrainz lookups live only on your devices
+  (and sync between them); nothing of it is in this repo or in the releases
 
 ### Where it runs
 
@@ -152,7 +152,7 @@ couple of days.
   GitHub (update check), straight from your device.
 - Your playlists, settings, corrections and Spotify session never leave your device. The backup zip contains
   them, so don't share it.
-- The shared knowledge in this repo (dates, artist countries) is public music metadata.
+- Your dates, corrected countries and MusicBrainz lookups are not in the repo or the releases: only on your devices.
 - The desktop/Android local server only answers the app itself: requests from other websites are refused, and on
   Android other apps need a secret key that changes every time the app starts.
 
@@ -279,8 +279,8 @@ released under the same licence, with its source code.
   de Exportify más nuevo pasa al otro lado, lo hayas importado en el dispositivo que sea
 - **Novedades**: tras actualizar, un resumen corto de los cambios ([CHANGELOG.md](CHANGELOG.md))
 - En el móvil, desliza a izquierda o derecha para cambiar de pestaña
-- **Conocimiento compartido**: las fechas verificadas y los países de los artistas vienen con cada versión, así que
-  nadie empieza de cero. Lo que corriges tú siempre manda sobre lo que traiga una versión nueva
+- **Tus datos son tuyos**: las fechas verificadas, los países de los artistas y lo buscado en MusicBrainz están solo en
+  tus dispositivos (y se sincronizan entre ellos); nada de eso va en el repo ni en las versiones
 
 ### Dónde funciona
 
@@ -344,7 +344,7 @@ para en 450 y ofrece **Seguir** al día siguiente; una lista grande muy desorden
   ListenBrainz y GitHub (para avisar de versiones nuevas), directamente desde tu dispositivo.
 - Tus listas, ajustes, correcciones y sesión de Spotify no salen de tu dispositivo. La copia de seguridad los
   contiene: no la compartas.
-- El conocimiento compartido del repo (fechas, países de artistas) son datos públicos de música.
+- Tus fechas, países corregidos y búsquedas de MusicBrainz no van en el repo ni en las versiones: solo en tus dispositivos.
 - El servidor local del PC y de Android solo atiende a la propia app: rechaza peticiones de otras webs y, en Android,
   otras apps necesitan una clave secreta que cambia cada vez que se abre la app.
 
@@ -370,7 +370,7 @@ python app.py                                   # escritorio (ventana propia; --
 python -m unittest discover -s tests -t .       # tests (sin red)
 python -m tools.generar_web                     # versión web en salida/web (python -m http.server -d salida/web)
 cd android && ./gradlew assembleRelease         # APK de Android (JDK 17 + Android SDK)
-python -m tools.publicar                        # release: tests, APK, conocimiento compartido, tag, zip, release de GitHub
+python -m tools.publicar                        # release: tests, APK, tag, zip, release de GitHub
 ```
 
 La web se publica en GitHub Pages con `.github/workflows/web.yml` en cada release.

@@ -1,11 +1,8 @@
-"""Conocimiento compartido que viaja con cada versión (carpeta conocimiento/ del repo): países, tipo y género de
-artistas buscados en MusicBrainz, áreas, oyentes de ListenBrainz y fechas propuestas por MusicBrainz.
+"""Carpeta conocimiento/ (local, fuera del repo): países, tipo y género de artistas buscados en MusicBrainz, áreas,
+oyentes de ListenBrainz y fechas propuestas por MusicBrainz. Ya no viaja con las versiones: revela qué música
+tienes. Si existe (copias antiguas), al arrancar se añade a la caché local lo que falte (lo local manda).
 
-Así quien instala Chronify no tiene que esperar los ~40 min de búsqueda de países para sus artistas que ya
-estén buscados. Al arrancar se añade a la caché local lo que falte (lo local manda). Las fechas verificadas
-van aparte, en fechas.json, y los países corregidos a mano en artistas.json.
-
-`exportar()` (lo usa tools/publicar) copia la caché de este PC a conocimiento/ para la próxima versión.
+`exportar()` copia la caché de este PC a conocimiento/ (ya no lo usa el publicador).
 """
 import hashlib
 import json

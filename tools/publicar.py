@@ -45,13 +45,6 @@ def main():
     tag = f"v{VERSION}"
     if run("git", "status", "--porcelain", salida=True).strip():
         sys.exit("Hay cambios sin commit: haz commit antes de publicar")
-    # países/oyentes/fechas de MusicBrainz buscados en este PC → conocimiento/ (viaja con la versión)
-    from core import conocimiento  # noqa: E402
-    if conocimiento.exportar() and run("git", "status", "--porcelain", "conocimiento", salida=True).strip():
-        run("git", "add", "conocimiento")
-        run("git", "commit", "-q", "-m", "chore: conocimiento compartido actualizado")
-    if run("git", "status", "--porcelain", salida=True).strip():
-        sys.exit("Hay cambios sin commit: haz commit antes de publicar")
     if tag in run("git", "tag", salida=True).split():
         sys.exit(f"El tag {tag} ya existe: sube VERSION en core/version.py")
     if f"## v{VERSION}" not in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"):

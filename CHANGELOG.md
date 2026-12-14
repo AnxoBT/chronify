@@ -1,5 +1,11 @@
 # Cambios
 
+## v1.5.2 — 2026-12-14
+
+- **Tus datos son tuyos**: las fechas verificadas, los países corregidos y lo buscado en MusicBrainz ya no van en el
+  repositorio ni en las versiones (APK, zip, web). Se quedan en tus dispositivos y se pasan al sincronizar.
+- Al actualizar se conservan tus fechas y artistas, también si usas Chronify con git.
+
 ## v1.5.1 — 2026-12-14
 
 - **Sincronizar por cable** también trae al PC el zip de Exportify del móvil cuando es más nuevo (antes solo iba

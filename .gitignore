@@ -4,6 +4,10 @@ data/
 cache/
 salida/
 rules.json
+# tus fechas, países corregidos y lo buscado en MusicBrainz: revelan tu música, solo en tus dispositivos
+fechas.json
+artistas.json
+conocimiento/
 *.zip
 *.csv
 

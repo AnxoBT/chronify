@@ -7,8 +7,8 @@ api.github.com.
 Instalación:
 - carpeta con `.git` → `git pull --ff-only`;
 - carpeta del zip → se descarga el zip de la release y se copian sus archivos encima. Nunca se tocan
-  `.env`, `cache/`, `data/`, `salida/` ni `rules.json` (tus listas); `fechas.json` y `artistas.json` se fusionan
-  (lo local manda salvo que la release traiga una fecha más fiable).
+  `.env`, `cache/`, `data/`, `salida/` ni `rules.json` (tus listas). `fechas.json` y `artistas.json` son tuyos y
+  las releases ya no los traen; si una release antigua los trae, se fusionan (lo local manda).
 """
 import io
 import json
@@ -179,8 +179,19 @@ def aplicar(log=print):
         raise RuntimeError("Ya tienes la última versión")
     if info["instalacion"] == "git":
         log("Actualizando con git pull…")
-        r = subprocess.run(["git", "pull", "--ff-only"], cwd=config.ROOT, capture_output=True, text=True,
-                           timeout=120, creationflags=_SIN_VENTANA)
+        # Desde la 1.5.2 fechas.json, artistas.json y conocimiento/ ya no están en el repo: el pull los borraría
+        # (o chocaría con tus cambios). Se guardan, se dejan como en git para que el pull pase y se devuelven.
+        propios = {p: p.read_bytes() for p in [config.ROOT / "fechas.json", config.ROOT / "artistas.json",
+                                                *(config.ROOT / "conocimiento").glob("*.json")] if p.is_file()}
+        try:
+            subprocess.run(["git", "checkout", "--", *[str(p.relative_to(config.ROOT)) for p in propios]], cwd=config.ROOT,
+                           capture_output=True, timeout=60, creationflags=_SIN_VENTANA)
+            r = subprocess.run(["git", "pull", "--ff-only"], cwd=config.ROOT, capture_output=True, text=True,
+                               timeout=120, creationflags=_SIN_VENTANA)
+        finally:
+            for p, datos in propios.items():
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(datos)
         if r.returncode:
             raise RuntimeError("git pull falló (¿cambios locales en el mismo archivo?): " + (r.stderr or r.stdout)[-300:])
         return info["ultima"]

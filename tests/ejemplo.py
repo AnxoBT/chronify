@@ -1,6 +1,6 @@
 """Zip de Exportify inventado: otra persona, con sus propias listas, para probar Chronify sin datos reales.
 
-- "Mis favoritas": canciones que Chronify ya conoce (fechas.json) y una desconocida, desordenadas, una repetida.
+- "Mis favoritas": canciones con fecha verificada (FECHAS_EJEMPLO) y una desconocida, desordenadas, una repetida.
 - "Rock": subconjunto.
 - "Liked_Songs": canciones que te gustan (solo lectura).
 - "Lista de otro": añadida por otra cuenta (se descarta entera).
@@ -21,17 +21,15 @@ COLUMNAS = ["Track URI", "ISRC", "Track Name", "Album Name", "Artist Name(s)", "
 YO, OTRO = "spotify:user:persona_de_prueba", "spotify:user:otra_persona"
 
 
+# Canciones inventadas con su fecha "verificada": hacen de fechas.json (que es personal y no va en el repo).
+_CATALOGO = [(f"ejemplo{i:014d}", f"Canción {i}", f"Artista {i % 5}", f"{1965 + i * 4}-0{1 + i % 9}-15") for i in range(12)]
+FECHAS_EJEMPLO = {"_info": "", "pistas": {tid: {"fecha": fecha, "fuente": "manual", "t": f"{artista} - {titulo}"}
+                                          for tid, titulo, artista, fecha in _CATALOGO}}
+
+
 def _conocidas(n):
-    """Canciones de fechas.json con fecha verificada (las de cualquier usuario que coincidan se benefician)."""
-    pistas = json.loads((ROOT / "fechas.json").read_text(encoding="utf-8"))["pistas"]
-    out = []
-    for tid, v in pistas.items():
-        if v.get("fuente") in ("manual", "musicbrainz") and " - " in v.get("t", ""):
-            artista, titulo = v["t"].split(" - ", 1)
-            out.append((tid, titulo, artista, v["fecha"]))
-        if len(out) == n:
-            break
-    return out
+    """Canciones de FECHAS_EJEMPLO con fecha verificada."""
+    return _CATALOGO[:n]
 
 
 def _fila(tid, titulo, artista, fecha, autor, i):

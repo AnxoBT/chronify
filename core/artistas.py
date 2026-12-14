@@ -1,7 +1,7 @@
 """Datos de cada artista para las estadísticas: país, tipo (persona/grupo), género, años en activo.
 
 Salen de MusicBrainz (una búsqueda por artista, 1 petición/s, guardadas en cache/artistas_mb.json).
-Las correcciones a mano van en artistas.json (se versiona, como fechas.json) y mandan sobre MusicBrainz.
+Las correcciones a mano van en artistas.json (personal, como fechas.json: no va en el repo) y mandan sobre MusicBrainz.
 """
 import json
 import re

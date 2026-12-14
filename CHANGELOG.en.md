@@ -2,6 +2,12 @@
 
 English version of `CHANGELOG.md` (shown in the app's "What's new" window when the interface is in English).
 
+## v1.5.2 — 2026-12-14
+
+- **Your data stays yours**: verified dates, corrected countries and MusicBrainz lookups are no longer in the
+  repository or the releases (APK, zip, web). They stay on your devices and move when you sync.
+- Updating keeps your dates and artists, also if you run Chronify from git.
+
 ## v1.5.1 — 2026-12-14
 
 - **Syncing by cable** now also brings the phone's Exportify zip to the PC when it is newer (before it only went

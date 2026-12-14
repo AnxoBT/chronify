@@ -647,20 +647,21 @@ class TestOtraPersona(unittest.TestCase):
         from pathlib import Path
         from unittest import mock
         from core import exportify
-        from tests.ejemplo import zip_ejemplo
+        import copy
+        from tests.ejemplo import FECHAS_EJEMPLO, zip_ejemplo
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "spotify_playlists.zip").write_bytes(zip_ejemplo())
             with mock.patch.object(exportify, "export_dirs", lambda: [Path(d)]):
                 listas, cat = exportify.cargar(["Saved_Albums"], "", ["Liked_Songs"])
         self.assertEqual(sorted(listas), ["Liked_Songs", "Mis favoritas", "Rock"])  # la de otra cuenta, fuera
         R = {"mix": "", "idiomas": [], "decadas": {}, "generos": [], "excepciones": {}, "solo_lectura": ["Liked_Songs"]}
-        avisos = {a["tipo"]: a for a in analisis.comprobar(listas, cat, Fechas(), R)}
+        avisos = {a["tipo"]: a for a in analisis.comprobar(listas, cat, Fechas(copy.deepcopy(FECHAS_EJEMPLO)), R)}
         self.assertIn("duplicadas", avisos)
         self.assertEqual([p["id"] for p in avisos["fecha_sin_verificar"]["pistas"]], ["0000000000000000000000"])
-        orden = {o["lista"]: o for o in analisis.ordenar(listas, cat, Fechas(), R)}
+        orden = {o["lista"]: o for o in analisis.ordenar(listas, cat, Fechas(copy.deepcopy(FECHAS_EJEMPLO)), R)}
         self.assertTrue(orden["Liked_Songs"]["fija"])
         self.assertFalse(orden["Mis favoritas"]["fija"])
-        F = Fechas()
+        F = Fechas(copy.deepcopy(FECHAS_EJEMPLO))
         fechas = [F.clave(t, cat[t]) for t in orden["Rock"]["orden"]]
         self.assertEqual(fechas, sorted(fechas))  # por fecha real
 
