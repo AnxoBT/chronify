@@ -2,6 +2,11 @@
 
 English version of `CHANGELOG.md` (shown in the app's "What's new" window when the interface is in English).
 
+## v1.5.1 — 2026-12-14
+
+- **Syncing by cable** now also brings the phone's Exportify zip to the PC when it is newer (before it only went
+  from the PC to the phone; Wi-Fi already worked both ways).
+
 ## v1.5.0 — 2026-12-11
 
 - **Year in review**: what you added to your playlists each year, as full-screen stories (tap to go on, hold to

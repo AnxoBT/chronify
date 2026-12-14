@@ -1,6 +1,7 @@
 """Tests sin red ni archivos reales: python -m unittest discover -s tests"""
 import json
 import unittest
+from pathlib import Path
 
 from core import analisis
 from core.config import norm
@@ -1307,3 +1308,45 @@ class TestCrearLista(unittest.TestCase):
         self.assertIn("Nueva", r)
         self.assertEqual(r["De la 1.4.0"], {"filtro": {"desde": 1990}, "m": 0})
         self.assertEqual(fusionar_guardadas(r, pc), r)  # lo más antiguo no pisa
+
+
+class ZipDelMovil(unittest.TestCase):
+    def _sincro(self, zip_pc, zip_movil):
+        from unittest import mock
+        from core import sincro, config
+        guardados, subidos = [], []
+
+        def movil(ruta, cuerpo=None, cab=None, timeout=60):
+            if ruta == "/api/importar":
+                subidos.append(cab["X-Nombre"])
+            return {"zip": zip_movil} if cuerpo is None else {"cambios": []}
+
+        with mock.patch.object(sincro, "movil_conectado", lambda: (True, "")), \
+                mock.patch.object(sincro, "_adb", lambda *a, **k: ""), \
+                mock.patch.object(sincro, "_abrir_app", lambda log, forzar=False: None), \
+                mock.patch.object(sincro, "_instalar_si_nueva", lambda log: None), \
+                mock.patch.object(sincro, "_movil", movil), \
+                mock.patch.object(sincro, "datos", lambda: {}), \
+                mock.patch.object(sincro, "recibir", lambda d: []), \
+                mock.patch.object(sincro, "zip_reciente", lambda: (Path("spotify_playlists.zip"), zip_pc)), \
+                mock.patch.object(sincro, "_zip_del_movil", lambda: ("spotify_playlists (3).zip", b"PK")), \
+                mock.patch.object(sincro, "guardar_zip", lambda n, z, m: guardados.append((n, m))), \
+                mock.patch.object(config, "save_cache", lambda *a: None):
+            with mock.patch.object(Path, "read_bytes", lambda self: b"PK"):
+                r = sincro.sincronizar_movil(log=lambda m: None)
+        return r, guardados, subidos
+
+    def test_trae_el_del_movil_si_es_mas_nuevo(self):
+        r, guardados, subidos = self._sincro(1000, 5000)
+        self.assertEqual(guardados, [("spotify_playlists (3).zip", 5000)])
+        self.assertEqual(subidos, [])
+        self.assertIn("zip de Exportify", r["pc"])
+
+    def test_pasa_el_del_pc_si_es_mas_nuevo(self):
+        r, guardados, subidos = self._sincro(5000, 1000)
+        self.assertEqual(guardados, [])
+        self.assertEqual(subidos, ["spotify_playlists.zip"])
+
+    def test_iguales_no_mueve_nada(self):
+        _, guardados, subidos = self._sincro(5000, 5000)
+        self.assertEqual((guardados, subidos), ([], []))

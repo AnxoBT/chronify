@@ -1,5 +1,10 @@
 # Cambios
 
+## v1.5.1 — 2026-12-14
+
+- **Sincronizar por cable** también trae al PC el zip de Exportify del móvil cuando es más nuevo (antes solo iba
+  del PC al móvil; por Wi-Fi ya iba en los dos sentidos).
+
 ## v1.5.0 — 2026-12-11
 
 - **Resumen del año**: lo que añadiste a tus listas cada año, en historias a pantalla completa (toca para avanzar,

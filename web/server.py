@@ -878,6 +878,13 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/sincro/datos":  # el PC pide los datos de este dispositivo (por adb)
             from core import sincro
             return self._send(200, sincro.datos())
+        if u.path == "/api/sincro/zip":  # el PC se trae el zip de Exportify de aquí cuando es más nuevo que el suyo
+            from core import sincro
+            from urllib.parse import quote
+            z, _ = sincro.zip_reciente()
+            if not z:
+                return self._send(404, {"error": "No hay zip de Exportify"})
+            return self._send(200, z.read_bytes(), "application/zip", {"X-Nombre": quote(z.name)})
         if u.path == "/api/ajustes":
             return self._send(200, {"data_dir": config.env("DATA_DIR"), "github_token": bool(config.env("GITHUB_TOKEN")),
                                     "carpetas": [str(d) for d in config.export_dirs()]})

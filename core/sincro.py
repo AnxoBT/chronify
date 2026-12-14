@@ -3,7 +3,8 @@
 El Chronify del PC redirige un puerto al móvil (`adb forward`), abre la app del móvil si hace falta, y:
 1. pide los datos del móvil (`GET /api/sincro/datos`), los fusiona con los suyos y los guarda;
 2. le manda el resultado (`POST /api/sincro/datos`), que el móvil fusiona igual;
-3. si el zip de Exportify del PC es más nuevo que el del móvil, se lo pasa (`POST /api/importar`).
+3. si el zip de Exportify del PC es más nuevo que el del móvil, se lo pasa (`POST /api/importar`); si es al revés,
+   se lo trae (`GET /api/sincro/zip`).
 
 Fusión: fechas.json → por canción gana el cambio más reciente (campo `m`; sin él, la fuente más fiable y si no
 lo de este lado); rules.json → lo de aquí + claves nuevas, excepciones unidas; artistas.json y cachés de
@@ -228,6 +229,15 @@ def _movil(ruta, cuerpo=None, cabeceras=None, timeout=60):
         return json.loads(r.read() or b"{}")
 
 
+def _zip_del_movil():
+    """(nombre, bytes) del zip de Exportify más reciente del móvil (GET /api/sincro/zip)."""
+    from urllib.parse import unquote
+    req = Request(f"http://127.0.0.1:{PUERTO_LOCAL}/api/sincro/zip",
+                  headers={"X-Chronify": "1", "X-Chronify-Clave": _clave()})
+    with urlopen(req, timeout=300) as r:
+        return unquote(r.headers.get("X-Nombre") or ""), r.read()
+
+
 def movil_conectado():
     """(sí/no, explicación) sin hacer cambios. Para enseñarlo en Ajustes."""
     if not adb():
@@ -307,10 +317,19 @@ def sincronizar_movil(log=print):
     log("Pasando los datos al móvil…")
     alli = _movil("/api/sincro/datos", json.dumps(datos()).encode(), {"Content-Type": "application/json"}).get("cambios", [])
     p, mtime = zip_reciente()
-    if p and mtime > (del_movil.get("zip") or 0) + 1:
+    zm = del_movil.get("zip") or 0
+    if p and mtime > zm + 1:
         log(f"Pasando el zip de Exportify ({p.name})…")
         _movil("/api/importar", p.read_bytes(), {"X-Nombre": p.name}, timeout=300)
         alli.append("zip de Exportify")
+    elif zm > mtime + 1:  # el del móvil es más nuevo (lo importaste allí): se trae al PC
+        log("Trayendo el zip de Exportify del móvil, más nuevo…")
+        nombre, z = _zip_del_movil()
+        if nombre and z:
+            guardar_zip(nombre, z, zm)
+            from core import wifi
+            wifi.GANCHOS["recargar"]()
+            aqui.append("zip de Exportify")
     if instalada:
         alli.insert(0, f"Chronify v{instalada}")
     res = {"pc": aqui, "movil": alli, "t": time.strftime("%d/%m %H:%M")}
