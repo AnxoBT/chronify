@@ -78,9 +78,12 @@
   genre take it from your genre playlists. Save it to rebuild it later; saved ones sync between PC and phone
 - **Dates**: proposals from MusicBrainz for songs without a verified date; you decide
 - **Statistics**: map, years, decades, artists, solo/groups, genres, mood, tempo, keys, popularity,
-  length, niche artists (ListenBrainz listeners), "your year", monthly evolution
+  length, niche artists (ListenBrainz listeners), monthly evolution
+- **Year in review**: what you added each year as full-screen stories (tap to go on, hold to pause): new artists,
+  your genre, artist and song of the year, strongest month, new countries and genres, and your profile of the year
 - **History** with undo, **backup** and restore (also to move your data between devices)
-- **Sync PC ↔ phone** over USB or **over Wi-Fi** at home (a one-time code, everything encrypted)
+- **Sync PC ↔ phone** over USB or **over Wi-Fi** at home (a one-time code, everything encrypted). The newest
+  Exportify zip goes to the other side, whichever device you imported it on
 - **What's new**: after an update, a short summary of the changes ([CHANGELOG.en.md](CHANGELOG.en.md))
 - Swipe left/right on the phone to change tab
 - **Shared knowledge**: verified dates and artist countries ship with every version, so nobody starts from
@@ -267,9 +270,13 @@ released under the same licence, with its source code.
   entre el PC y el móvil
 - **Fechas**: propuestas de MusicBrainz para canciones sin fecha verificada; decides tú
 - **Estadísticas**: mapa, años, décadas, artistas, solistas/grupos, géneros, ánimo, ritmo, tonalidades, popularidad,
-  duración, artistas de nicho (oyentes en ListenBrainz), "tu año", evolución mensual
+  duración, artistas de nicho (oyentes en ListenBrainz), evolución mensual
+- **Resumen del año**: lo que añadiste cada año en historias a pantalla completa (toca para avanzar, mantén pulsado
+  para pausar): artistas nuevos, tu género, artista y canción del año, tu mes más fuerte, países y géneros nuevos y
+  tu perfil del año
 - **Historial** con deshacer, **copia de seguridad** y restaurar (también para pasar tus datos de un dispositivo a otro)
-- **Sincronizar PC ↔ móvil** por USB o **por Wi-Fi** en casa (con un código de un solo uso, todo cifrado)
+- **Sincronizar PC ↔ móvil** por USB o **por Wi-Fi** en casa (con un código de un solo uso, todo cifrado). El zip
+  de Exportify más nuevo pasa al otro lado, lo hayas importado en el dispositivo que sea
 - **Novedades**: tras actualizar, un resumen corto de los cambios ([CHANGELOG.md](CHANGELOG.md))
 - En el móvil, desliza a izquierda o derecha para cambiar de pestaña
 - **Conocimiento compartido**: las fechas verificadas y los países de los artistas vienen con cada versión, así que
