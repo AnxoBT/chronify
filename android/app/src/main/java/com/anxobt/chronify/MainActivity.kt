@@ -5,6 +5,7 @@ import android.app.DownloadManager
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -113,6 +114,25 @@ class MainActivity : Activity() {
             if (si) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+
+        /** Mientras se recibe una conexión por Wi-Fi: muchos móviles tiran los paquetes de difusión de la red (la
+         *  pregunta "¿hay algún Chronify recibiendo?" del otro dispositivo) si ninguna app pide este cerrojo. */
+        @JavascriptInterface
+        fun multicast(si: Boolean) = runOnUiThread {
+            try {
+                if (si && !cerrojo.isHeld) cerrojo.acquire() else if (!si && cerrojo.isHeld) cerrojo.release()
+            } catch (e: Exception) {}
+        }
+    }
+
+    private val cerrojo: WifiManager.MulticastLock by lazy {
+        (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager)
+            .createMulticastLock("chronify-sincronizar").apply { setReferenceCounted(false) }
+    }
+
+    override fun onDestroy() {
+        try { if (cerrojo.isHeld) cerrojo.release() } catch (e: Exception) {}
+        super.onDestroy()
     }
 
     private fun configurarWeb() {
@@ -123,6 +143,9 @@ class MainActivity : Activity() {
             setSupportMultipleWindows(false)  // target=_blank → misma vista → se intercepta abajo
             builtInZoomControls = false
             textZoom = 100
+            // la música del resumen del año arranca con el toque que abre la historia, pero cambia de canción sola
+            // al pasar de pantalla (sin toque): sin esto el WebView no la deja sonar
+            mediaPlaybackRequiresUserGesture = false
         }
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
@@ -200,8 +223,15 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onPause() {
+        // la música del resumen del año no sigue sonando con la app en segundo plano
+        web.evaluateJavascript("typeof musicaEnFondo === 'function' && musicaEnFondo(true)", null)
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        web.evaluateJavascript("typeof musicaEnFondo === 'function' && musicaEnFondo(false)", null)
         // al volver del login de Spotify (navegador), refresca para ver "conectado"
         if (web.url?.startsWith(BASE) == true) Handler(Looper.getMainLooper()).postDelayed({
             web.evaluateJavascript("typeof pintarSpotify === 'function' && pintarSpotify()", null)

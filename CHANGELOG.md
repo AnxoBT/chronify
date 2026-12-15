@@ -1,5 +1,43 @@
 # Cambios
 
+## v1.6.0 — 2026-12-15
+
+- **Cuatro pestañas, una por función**: **Ordenar** (tus listas, lo que no cuadra, cada lista con su estado y su botón
+  y las fechas por revisar), **Crear**, **Estadísticas** y **Ajustes** (con el historial dentro).
+- **Sincronizar, más fácil**: un solo recuadro en Ajustes. Eliges con qué (móvil por cable, otro dispositivo por Wi-Fi
+  o una copia) y solo salen los pasos de ese dispositivo. Por Wi-Fi ya no hace falta escribir la dirección: el que
+  conecta encuentra solo al que recibe en tu red y basta con el código (si tu red no lo deja, se pide la dirección).
+  El resultado sale igual por cable y por Wi-Fi: lo recibido y lo enviado.
+- **Tus listas, más claras**: qué es cada lista con nombres generales (general, parte de la general, época, género,
+  ignorar) y cómo se ordena (en su sitio, no, o en una copia nueva). **Canciones que te gustan es una lista más**:
+  puede ser la general, parte de ella o un género; como Spotify no deja reordenarla, se ordena en una copia. Cualquier
+  lista se puede ordenar en una copia. Tu configuración de antes se mantiene tal cual.
+- Crear lista usa por defecto todas tus listas (también las canciones que te gustan).
+- Ajustes más cortos: lo técnico va en **Avanzado**, la versión y la guía en **Acerca de**, la cuenta de Spotify
+  plegada si no está conectada y explicaciones en «ⓘ Cómo funciona». Restaurar una copia avisa de que sustituye tus datos.
+- Nueva cara: tarjetas para cada lista, un solo botón principal por pantalla, estados vacíos que llevan a lo que falta
+  y, en el móvil, botones más grandes y filas que se deslizan a lo ancho. La guía de inicio tiene un paso nuevo:
+  «Sincroniza tus dispositivos».
+- **Resumen del año renovado**: portadas de discos y fotos de artistas reales (sin cuenta ni Premium: las da el enlace
+  público de Spotify y se guardan para no volver a pedirlas; sin conexión se ven las iniciales), fondo con la portada
+  difuminada y cada pantalla con su gráfico: tu artista del año, tus discos en mosaico, anillo de días, meses y décadas
+  en columnas con sus portadas, géneros en burbujas, mapa con los países nuevos, perfil con su icono y un cartel final
+  que se guarda como imagen para compartir. En la versión web salen las portadas; las fotos de artistas, solo en el PC y el móvil.
+- **Con música**: cada pantalla del resumen suena con su canción (un fragmento de 30 s, sin cuenta): tu canción del año,
+  la más conocida de tu artista del año, una de tu disco top… Cambia con un fundido al pasar de pantalla, se pausa al
+  mantener pulsado, al cerrar o al salir de la app, y el botón 🔊/🔇 de arriba la quita (se recuerda).
+- En el móvil ya salen todas las fotos del resumen: una imagen que fallaba por la red ya no se queda sin foto para
+  siempre (se vuelve a probar al rato o la próxima vez) y, al sincronizar, una foto que tiene el otro dispositivo gana a
+  un «no hay». También sale la foto del artista del mes.
+- **Tus escuchas** (nuevo en Estadísticas): importa los datos que Spotify te da gratis (Cuenta → Privacidad →
+  Descargar tus datos) con «Importar zip…» o, en el PC, dejándolos en Descargas, y verás lo que escuchas de verdad:
+  horas por año, mes, día y hora, canciones, artistas y discos que más escuchas (por reproducciones o por tiempo),
+  racha más larga, descubrimientos, lo que más saltas, dónde escuchas, lo más repetido en un día, podcasts aparte y
+  el cruce con tus listas: lo que escuchas mucho y no tienes, y lo que tienes y nunca suena. Sirven los tres paquetes:
+  el historial ampliado (toda tu vida en Spotify), los datos de la cuenta (el último año, tu biblioteca, cómo te ve
+  Spotify con cada artista y lo que más buscas) y la información técnica, que no se usa. Solo se guarda lo necesario
+  para las estadísticas: nunca tu IP, tu dispositivo, tu correo ni tus pagos. Va en la copia y en la sincronización.
+
 ## v1.5.2 — 2026-12-14
 
 - **Tus datos son tuyos**: las fechas verificadas, los países corregidos y lo buscado en MusicBrainz ya no van en el

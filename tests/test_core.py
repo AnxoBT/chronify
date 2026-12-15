@@ -273,6 +273,26 @@ class TestEstadisticas(unittest.TestCase):
         self.assertEqual((y["n_artistas"], y["n_generos"], y["cancion_anio"]["seg"]), (2, 3, 180))
         self.assertEqual(y["edad_media"], round((40 + 45 + 27 + 25) / 4, 1))
         self.assertIsNone(y["personalidad"])  # con menos de 5 canciones no hay etiqueta
+        # para las imágenes: una canción de cada artista (la más conocida), las más conocidas y los discos
+        self.assertEqual([(x["nombre"], x["pista"]) for x in y["artistas"]], [("Queen", "c"), ("Estopa", "e")])
+        self.assertEqual([c["id"] for c in y["canciones_top"]], ["c", "b", "e", "d"])
+        self.assertEqual(y["discos"], [])  # sin nombre de disco no se agrupa
+
+    def test_discos_del_anio(self):
+        from unittest import mock
+        from core import estadisticas
+        cat = {t: Pista(id=t, titulo=t, artistas=a, album=al, fecha_spotify="2020", popularidad=p, duracion=1000)
+               for t, a, al, p in [("a", "Queen", "News of the World", 70), ("b", "Queen", "News Of The World", 90),
+                                   ("c", "Queen", "Jazz", 50), ("d", "Estopa", "Estopa", 40)]}
+        L = listas(Mix=list(cat), Español=["d"], Inglés=["a", "b", "c"], Friki=[])
+        for l in L.values():
+            l.anadidas = {t: "2026-05-01T10:00:00Z" for t in l.pistas}
+        with mock.patch.object(estadisticas, "cache_json", return_value={}), \
+             mock.patch.object(estadisticas.A, "manuales", return_value={}):
+            y = estadisticas.calcular(L, cat, Fechas({"pistas": {}}), R)["anios"][2026]
+        self.assertEqual([(d["artista"], d["n"], d["pista"]) for d in y["discos"]],
+                         [("Queen", 2, "b"), ("Queen", 1, "c"), ("Estopa", 1, "d")])
+        self.assertEqual([(d["decada"], d["n"], d["pista"]) for d in y["decadas"]], [("2020s", 4, "b")])  # su portada
 
     def test_personalidad(self):
         from core.estadisticas import personalidad
@@ -1351,3 +1371,346 @@ class ZipDelMovil(unittest.TestCase):
     def test_iguales_no_mueve_nada(self):
         _, guardados, subidos = self._sincro(5000, 5000)
         self.assertEqual((guardados, subidos), ([], []))
+
+
+class TestLikedUnaListaMas(unittest.TestCase):
+    """v1.6.0: Canciones que te gustan es una lista más (salvo que no se reordena en su sitio) y cualquier lista se
+    puede ordenar en una copia. Las reglas de antes (liked_ordenar) siguen funcionando igual."""
+
+    def setUp(self):
+        self.cat = {t: Pista(id=t, titulo=t, artistas=t.upper(), album="", fecha_spotify=f)
+                    for t, f in (("a", "2001"), ("b", "1990"), ("c", "1975"), ("d", "2015"))}
+        self.F = Fechas({"pistas": {}})
+
+    def liked(self, pistas):
+        return Lista(nombre="Liked_Songs", origen="", mtime=0, pistas=pistas, solo_lectura=True)
+
+    def test_migracion_liked_ordenar(self):
+        import tempfile
+        from unittest import mock
+        from core import config
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d) / "rules.json"
+            with mock.patch.object(config, "RULES", ruta), mock.patch.object(config, "DATOS", Path(d)):
+                ruta.write_text(json.dumps({"mix": "Mix", "liked_ordenar": True, "solo_lectura": ["Liked_Songs"]}), encoding="utf-8")
+                antes = ruta.read_text(encoding="utf-8")
+                r = config.rules()
+                self.assertEqual(r["copia_ordenada"], ["Liked_Songs"])
+                self.assertEqual(r["solo_lectura"], ["Liked_Songs"])
+                self.assertEqual(ruta.read_text(encoding="utf-8"), antes)  # leer no reescribe tu archivo
+                ruta.write_text(json.dumps({"liked_ordenar": False}), encoding="utf-8")
+                self.assertEqual(config.rules()["copia_ordenada"], [])
+                ruta.write_text(json.dumps({"liked_ordenar": True, "copia_ordenada": ["Rock"]}), encoding="utf-8")
+                self.assertEqual(config.rules()["copia_ordenada"], ["Rock"])  # lo nuevo manda
+
+    def test_ordenar_en_copia_cualquier_lista(self):
+        listas = {"Liked_Songs": self.liked(["a", "b"]), "Rock": Lista(nombre="Rock", origen="", mtime=0, pistas=["a", "c"])}
+        o = {x["lista"]: x for x in analisis.ordenar(listas, self.cat, self.F, {"excepciones": {}, "solo_lectura": ["Liked_Songs"]})}
+        self.assertTrue(o["Liked_Songs"]["fija"])  # por defecto, solo lectura: como antes
+        self.assertFalse(o["Rock"]["fija"])
+        self.assertFalse(o["Rock"]["en_lista_nueva"])
+        o = {x["lista"]: x for x in analisis.ordenar(listas, self.cat, self.F, {"excepciones": {}, "copia_ordenada": ["Rock", "Liked_Songs"]})}
+        for n in ("Rock", "Liked_Songs"):
+            self.assertTrue(o[n]["en_lista_nueva"])
+            self.assertFalse(o[n]["fija"])
+        self.assertEqual(o["Rock"]["orden"], ["c", "a"])
+
+    def test_guardar_compatible(self):
+        from unittest import mock
+        from core import config
+        from web import server as S
+        guardado = {}
+        actual = {"mix": "", "idiomas": [], "generos": [], "decadas": {}, "no_reordenar": ["Rock"], "ignorar": [],
+                  "solo_lectura": ["Liked_Songs"], "liked_ordenar": False, "excepciones": {}}
+        with mock.patch.object(config, "rules", lambda: dict(actual)), \
+             mock.patch.object(config, "guardar_reglas", lambda r: guardado.update(r)), \
+             mock.patch.object(S.historial, "registrar", lambda *a, **k: None):
+            S.guardar_listas({"copia_ordenada": ["Liked_Songs", "Rock"], "no_reordenar": ["Rock", "Pop"]})
+            self.assertEqual(guardado["copia_ordenada"], ["Liked_Songs", "Rock"])
+            self.assertEqual(guardado["no_reordenar"], ["Pop"])  # en una copia o en su sitio, no las dos
+            self.assertTrue(guardado["liked_ordenar"])  # lo entienden las versiones anteriores al sincronizar
+            self.assertEqual(guardado["solo_lectura"], ["Liked_Songs"])  # sin mandarlo, se queda igual
+            S.guardar_listas({"liked_ordenar": True})  # una página de antes
+            self.assertEqual(guardado["copia_ordenada"], ["Liked_Songs"])
+
+    def test_liked_como_general_y_como_genero(self):
+        R = {"mix": "Liked_Songs", "idiomas": ["Rock", "Pop"], "decadas": {}, "generos": [], "excepciones": {}}
+        listas = {"Liked_Songs": self.liked(["a", "b", "c"]), "Rock": Lista(nombre="Rock", origen="", mtime=0, pistas=["a", "d"]),
+                  "Pop": Lista(nombre="Pop", origen="", mtime=0, pistas=["b"])}
+        av = {a["tipo"]: a for a in analisis.comprobar(listas, self.cat, self.F, R)}
+        self.assertEqual([p["id"] for p in av["falta_en_mix"]["pistas"]], ["d"])
+        self.assertEqual([p["id"] for p in av["sin_idioma"]["pistas"]], ["c"])
+        R = {"mix": "Todo", "idiomas": [], "decadas": {}, "generos": ["Liked_Songs"], "excepciones": {}}
+        listas = {"Liked_Songs": self.liked(["a"]), "Todo": Lista(nombre="Todo", origen="", mtime=0, pistas=["a", "b"])}
+        av = {a["tipo"]: a for a in analisis.comprobar(listas, self.cat, self.F, R)}
+        self.assertEqual([p["id"] for p in av["sin_genero"]["pistas"]], ["b"])
+
+    def test_sin_configurar_cuenta_igual(self):
+        from core import crear, estadisticas
+        R = {"mix": "", "idiomas": [], "decadas": {}, "generos": [], "excepciones": {}}
+        # solo con Canciones que te gustan
+        listas = {"Liked_Songs": self.liked(["a", "b"])}
+        nuevas = next(a for a in analisis.comprobar(listas, self.cat, self.F, R) if a["tipo"] == "fecha_sin_verificar")
+        self.assertEqual({p["id"] for p in nuevas["pistas"]}, {"a", "b"})
+        self.assertEqual(estadisticas.elegir_lista(listas, R)[0], "Liked_Songs")
+        # Crear: por defecto todas tus listas, sin trato especial a Liked
+        listas["Otra"] = Lista(nombre="Otra", origen="", mtime=0, pistas=["c"])
+        op = crear.opciones(listas, self.cat, R)
+        self.assertTrue(all(f["marcada"] for f in op["fuentes"]))
+        self.assertEqual(op["total"], 3)
+        self.assertEqual(set(crear.filtrar(listas, self.cat, R, {}, self.F)), {"a", "b", "c"})
+        # ninguna lista
+        self.assertEqual(analisis.comprobar({}, self.cat, self.F, R), [])
+        self.assertEqual(analisis.ordenar({}, self.cat, self.F, R), [])
+
+    def test_no_se_anade_a_solo_lectura(self):
+        from unittest import mock
+        from core import config
+        from web import server as S
+        listas = {"Liked_Songs": self.liked(["a"])}
+        with mock.patch.dict(S.ESTADO, {"listas": listas, "cat": self.cat}), \
+             mock.patch.object(config, "rules", lambda: {"generos": ["Liked_Songs"], "decadas": {}}):
+            with self.assertRaisesRegex(ValueError, "solo lectura"):
+                S._cambiar_lista("b", None, "Liked_Songs")(lambda m: None)
+
+
+class TestDescubrir(unittest.TestCase):
+    """Sincronizar por Wi-Fi sin escribir la dirección: el que conecta pregunta en la red y el que recibe contesta.
+    Todo por 127.0.0.1 (sin red de verdad)."""
+
+    def _puerto_libre(self):
+        import socket
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.bind(("127.0.0.1", 0))
+        p = s.getsockname()[1]
+        s.close()
+        return p
+
+    def test_encuentra_y_sincroniza_solo_con_el_codigo(self):
+        from unittest import mock
+        from core import sincro, wifi
+        puerto = self._puerto_libre()
+        with mock.patch.object(wifi, "PUERTO_DESCUBRIR", puerto), \
+             mock.patch.object(wifi, "_destinos", lambda p=None: [("127.0.0.1", puerto)]), \
+             mock.patch.object(wifi, "ip_local", lambda: "127.0.0.1"), \
+             mock.patch.object(sincro, "datos", lambda: {}), mock.patch.object(sincro, "recibir", lambda d: ["fechas"]), \
+             mock.patch.object(sincro, "zip_reciente", lambda: (None, 0)):
+            e = wifi.esperar()
+            try:
+                import time
+                time.sleep(0.2)  # que esté escuchando
+                hallados = wifi.descubrir(1.5)
+                self.assertEqual([h["direccion"] for h in hallados], [e["direccion"]])
+                self.assertEqual(hallados[0]["nombre"], "PC")
+                self.assertNotIn(wifi.cifrado.normalizar(e["codigo"]).encode(), wifi._anuncio(1))  # sin el código
+                res = wifi.conectar("", e["codigo"].lower().replace("-", ""), log=lambda m: None)
+            finally:
+                wifi.parar()
+        self.assertEqual(res["aqui"], ["fechas"])
+        self.assertEqual(res["direccion"], e["direccion"])  # para recordarla
+
+    def test_sin_respuesta_pide_la_direccion(self):
+        from unittest import mock
+        from core import wifi
+        puerto = self._puerto_libre()  # nadie recibe
+        with mock.patch.object(wifi, "_destinos", lambda p=None: [("127.0.0.1", puerto)]), \
+             mock.patch.object(wifi, "DESCUBRIR_SEG", 0.6):
+            with self.assertRaises(wifi.SinDescubrir):
+                wifi.conectar("", "AAAAA-AAAAA", log=lambda m: None)
+            self.assertEqual(wifi.descubrir(0.3), [])
+
+
+class TestImagenes(unittest.TestCase):
+    """Portadas y fotos del resumen del año (oEmbed de Spotify), con la red simulada."""
+    T1, T2, AR = "0VjIjW4GlUZAMYd2vXMi3b", "4uLU6hMCjMI75M1A2tKUQC", "1Xyo4u8uXC1ZmMpatF05PJ"
+
+    def setUp(self):
+        import tempfile
+        from unittest import mock
+        from core import config, imagenes
+        self.d = tempfile.TemporaryDirectory()
+        self.addCleanup(self.d.cleanup)
+        for p in (mock.patch.object(config, "CACHE", Path(self.d.name)), mock.patch.object(imagenes, "PAUSA", 0),
+                  mock.patch.dict("os.environ", {"CHRONIFY_WEB": ""})):
+            p.start()
+            self.addCleanup(p.stop)
+        self.pedidas = []
+
+    def red(self, url):
+        import io
+        from urllib.error import HTTPError
+        self.pedidas.append(url)
+        if "oembed" in url and self.T2 in url:
+            raise HTTPError(url, 404, "no", {}, io.BytesIO(b""))
+        if "oembed" in url and "track" in url:
+            return json.dumps({"thumbnail_url": "https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e028863bc11d2aa12b54f5aeb36"})
+        if "oembed" in url:
+            return json.dumps({"thumbnail_url": "https://image-cdn-fa.spotifycdn.com/image/ab6761610000517489d3ba07127dd8c954bcb70f"})
+        return '<script>{"artists":[{"name":"Otro","uri":"spotify:artist:0000000000000000000000"},{"name":"The Weeknd","uri":"spotify:artist:%s"}]}</script>' % self.AR
+
+    def test_portadas_fotos_y_cache(self):
+        from unittest import mock
+        from core import config, imagenes
+        with mock.patch.object(imagenes, "_get", side_effect=self.red):
+            r = imagenes.buscar([self.T1, self.T2, "no-es-un-id"], [("the weeknd", self.T1)])
+        self.assertEqual(r["portadas"], {self.T1: "https://i.scdn.co/image/ab67616d0000b2738863bc11d2aa12b54f5aeb36"})  # 640 px
+        self.assertEqual(r["artistas"], {"the weeknd": "https://i.scdn.co/image/ab6761610000e5eb89d3ba07127dd8c954bcb70f"})
+        self.assertEqual((r["pendientes"], r["error"]), (0, None))
+        self.assertEqual(len(self.pedidas), 4)  # 2 portadas + página de la canción + foto
+        self.assertTrue(all(self.T1 in u or self.T2 in u or self.AR in u for u in self.pedidas))  # solo ids
+        c = config.cache_json(imagenes.CACHE)
+        self.assertEqual((c["t:" + self.T2], c["n:the weeknd"]), (imagenes.NO_HAY, self.AR))  # 404: no se vuelve a pedir
+        with mock.patch.object(imagenes, "_get", side_effect=AssertionError("sin red")):
+            self.assertEqual(imagenes.buscar([self.T1, self.T2], [("the weeknd", self.T1)])["portadas"], r["portadas"])
+
+    def test_pocas_por_llamada_y_sin_red(self):
+        from unittest import mock
+        from urllib.error import URLError
+        from core import config, imagenes
+        with mock.patch.object(imagenes, "_get", side_effect=self.red):
+            r = imagenes.buscar([self.T1], [("the weeknd", self.T1)], maximo=2)
+        self.assertEqual((len(self.pedidas), r["pendientes"]), (2, 1))  # la foto, en la siguiente llamada
+        config.save_cache(imagenes.CACHE, {})
+        with mock.patch.object(imagenes, "_get", side_effect=URLError("sin conexión")):
+            r = imagenes.buscar([self.T1, self.T2], [])
+        self.assertEqual((r["portadas"], r["pendientes"]), ({}, 2))
+        self.assertTrue(r["error"])
+        self.assertEqual(config.cache_json(imagenes.CACHE), {})  # los fallos de red no se apuntan
+
+    def test_web_sin_artistas(self):
+        """En la web la página de la canción no deja CORS: solo portadas (los artistas, con iniciales)."""
+        from unittest import mock
+        from core import imagenes
+        with mock.patch.dict("os.environ", {"CHRONIFY_WEB": "1"}), mock.patch.object(imagenes, "_get", side_effect=self.red):
+            r = imagenes.buscar([self.T1], [("the weeknd", self.T1)])
+        self.assertEqual((len(self.pedidas), r["artistas"], r["pendientes"]), (1, {}, 0))
+
+    def test_tamano_grande(self):
+        from core.imagenes import grande
+        self.assertEqual(grande("https://x/y.jpg"), "https://x/y.jpg")
+        self.assertEqual(grande(""), "")
+
+    def test_respuesta_rara_se_reintenta_mas_tarde(self):
+        """Una respuesta que no es la esperada (o un "" de antes) no deja la imagen como «no hay» para siempre."""
+        import time
+        from unittest import mock
+        from core import config, imagenes
+        raras = lambda url: "<html>espera un momento</html>"  # noqa: E731  ni JSON ni artista en la página
+        with mock.patch.object(imagenes, "_get", side_effect=raras):
+            r = imagenes.buscar([self.T1], [("the weeknd", self.T1)])
+        self.assertEqual((r["portadas"], r["artistas"], r["pendientes"], r["error"]), ({}, {}, 0, None))
+        c = config.cache_json(imagenes.CACHE)
+        self.assertNotIn("t:" + self.T1, c)
+        self.assertIn("f:t:" + self.T1, c)
+        with mock.patch.object(imagenes, "_get", side_effect=AssertionError("aún no toca")):
+            imagenes.buscar([self.T1], [("the weeknd", self.T1)])
+        # pasadas las horas de espera se vuelve a preguntar y ahora sí sale
+        with mock.patch.object(imagenes, "_get", side_effect=self.red), \
+                mock.patch.object(imagenes.time, "time", return_value=time.time() + imagenes.REINTENTO + 1):
+            r = imagenes.buscar([self.T1], [("the weeknd", self.T1)])
+        self.assertTrue(r["portadas"] and r["artistas"])
+        self.assertFalse([k for k in config.cache_json(imagenes.CACHE) if k.startswith("f:")])
+        # un "" guardado por versiones anteriores tampoco cuenta como «no hay»
+        config.save_cache(imagenes.CACHE, {"t:" + self.T1: ""})
+        self.pedidas.clear()
+        with mock.patch.object(imagenes, "_get", side_effect=self.red):
+            self.assertTrue(imagenes.buscar([self.T1], [])["portadas"])
+        self.assertEqual(len(self.pedidas), 1)
+
+    def test_respuesta_cortada_es_fallo_de_red(self):
+        import http.client
+        from unittest import mock
+        from core import config, imagenes
+        with mock.patch.object(imagenes, "_get", side_effect=http.client.IncompleteRead(b"")):
+            r = imagenes.buscar([self.T1], [])
+        self.assertTrue(r["error"])
+        self.assertEqual((r["pendientes"], config.cache_json(imagenes.CACHE)), (1, {}))
+
+    def test_sincronizar_gana_el_dato(self):
+        from core import imagenes
+        mio = {"t:a": "", "t:b": imagenes.NO_HAY, "t:c": "https://i.scdn.co/image/c", "f:n:x": 5, "t:e": ""}
+        otro = {"t:a": "https://i.scdn.co/image/a", "t:b": "https://i.scdn.co/image/b", "t:c": imagenes.NO_HAY,
+                "n:x": "1Xyo4u8uXC1ZmMpatF05PJ", "f:t:d": 9, "t:e": imagenes.NO_HAY}
+        j = imagenes.fusionar(mio, otro)
+        self.assertEqual([j["t:a"], j["t:b"], j["t:c"], j["t:e"], j["f:t:d"]],
+                         ["https://i.scdn.co/image/a", "https://i.scdn.co/image/b", "https://i.scdn.co/image/c",
+                          imagenes.NO_HAY, 9])
+        self.assertNotIn("f:n:x", j)  # ya tiene dato
+
+
+class TestPreviews(unittest.TestCase):
+    """Fragmentos de 30 s del resumen del año (búsqueda de iTunes), con la red simulada."""
+
+    def setUp(self):
+        import tempfile
+        from unittest import mock
+        from core import config, previews
+        self.d = tempfile.TemporaryDirectory()
+        self.addCleanup(self.d.cleanup)
+        for p in (mock.patch.object(config, "CACHE", Path(self.d.name)), mock.patch.object(previews, "PAUSA", 0)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.pedidas = []
+
+    @staticmethod
+    def r(artista, titulo, url):
+        return {"kind": "song", "artistName": artista, "trackName": titulo, "previewUrl": url}
+
+    def red(self, url):
+        from urllib.parse import parse_qs, urlparse
+        self.pedidas.append(url)
+        term = parse_qs(urlparse(url).query)["term"][0]
+        if "Queen" in term:
+            return json.dumps({"results": [self.r("Queen Tribute Band", "Bohemian Rhapsody", "https://x/tributo.m4a"),
+                                           self.r("Queen", "Bohemian Rhapsody (Live Aid)", "https://x/directo.m4a"),
+                                           self.r("Queen", "Bohemian Rhapsody", "https://x/queen.m4a")]})
+        if "Weeknd" in term:
+            return json.dumps({"results": [self.r("The Weeknd & ROSALÍA", "Blinding Lights (Remix)", "https://x/remix.m4a")]})
+        return json.dumps({"results": [self.r("Otro", "Otra", "https://x/otra.m4a")]})
+
+    def test_elegir(self):
+        from core.previews import clave, elegir
+        res = json.loads(self.red("https://itunes.apple.com/search?term=Queen"))["results"]
+        self.assertEqual(elegir(res, "Queen", "Bohemian Rhapsody - Remastered 2011"), "https://x/queen.m4a")
+        self.assertEqual(elegir(res, "Queen", "Bohemian Rhapsody - Live Aid"), "https://x/directo.m4a")  # la misma versión
+        self.assertEqual(elegir(res, "Freddie", "Bohemian Rhapsody"), "")  # artista distinto
+        self.assertEqual(elegir([self.r("The Weeknd & ROSALÍA", "Blinding Lights (Remix)", "u")], "The Weeknd", "Blinding Lights"), "u")
+        self.assertEqual(elegir([self.r("Weeknd Fans", "Blinding Lights", "u")], "The Weeknd", "Blinding Lights"), "")
+        self.assertEqual(clave("Fleetwood Mac", "Don't Stop - 2004 Remaster"), "fleetwood mac|dont stop")
+        self.assertEqual(clave("宇多田ヒカル", "First Love"), "宇多田ヒカル|first love")  # sin letras latinas: no se vacía
+
+    def test_buscar_cache_y_pocas_por_llamada(self):
+        from unittest import mock
+        from core import config, previews
+        cs = [["Queen", "Bohemian Rhapsody - Remastered 2011"], ["The Weeknd", "Blinding Lights"], ["Nadie", "Nada"],
+              ["Queen", "Bohemian Rhapsody - Remastered 2011"]]
+        with mock.patch.object(previews, "_get", side_effect=self.red):
+            r = previews.buscar(cs, maximo=2)
+            self.assertEqual((len(self.pedidas), r["pendientes"], r["error"]), (2, 1, None))
+            r = previews.buscar(cs, maximo=2)
+        self.assertEqual(len(self.pedidas), 3)
+        self.assertEqual(r["previews"], {"Queen|Bohemian Rhapsody - Remastered 2011": "https://x/queen.m4a",
+                                         "The Weeknd|Blinding Lights": "https://x/remix.m4a"})
+        self.assertEqual(r["pendientes"], 0)
+        self.assertEqual(config.cache_json(previews.CACHE)["nadie|nada"], "")  # no la tiene: no se vuelve a buscar
+        self.assertTrue(all("term=" in u and "itunes.apple.com" in u for u in self.pedidas))  # solo artista y título
+        with mock.patch.object(previews, "_get", side_effect=AssertionError("sin red")):
+            self.assertEqual(previews.buscar(cs)["previews"], r["previews"])
+
+    def test_sin_red_no_se_apunta(self):
+        import http.client
+        import io
+        from unittest import mock
+        from urllib.error import HTTPError, URLError
+        from core import config, previews
+        for fallo in (URLError("sin conexión"), HTTPError("u", 403, "límite", {}, io.BytesIO(b"")), http.client.IncompleteRead(b""),
+                      lambda url: "<html>no es json</html>"):
+            with mock.patch.object(previews, "_get", side_effect=fallo):
+                r = previews.buscar([["Queen", "Bohemian Rhapsody"]])
+            self.assertTrue(r["error"])
+            self.assertEqual((r["previews"], r["pendientes"], config.cache_json(previews.CACHE)), ({}, 1, {}))
+
+    def test_sincronizar(self):
+        from core import previews
+        self.assertEqual(previews.fusionar({"a|b": "", "c|d": "u1"}, {"a|b": "u2", "c|d": "", "e|f": ""}),
+                         {"a|b": "u2", "c|d": "u1", "e|f": ""})

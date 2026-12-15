@@ -76,7 +76,7 @@ def _buscar(listas, nombre):
 
 
 def fuentes_disponibles(listas, R):
-    """Listas que se pueden usar como origen: las tuyas (y Liked) por nombre, sin las ajenas."""
+    """Listas que se pueden usar como origen: todas las tuyas (las ignoradas ni se leen), sin las ajenas."""
     return [l for l in listas.values() if not l.ajena]
 
 
@@ -132,7 +132,7 @@ def opciones(listas, cat, R, fuentes=None, idioma="es"):
     en = idioma == "en"
     todas = fuentes_disponibles(listas, R)
     if fuentes is None:
-        fuentes = [l.nombre for l in todas if not l.solo_lectura]
+        fuentes = [l.nombre for l in todas]
     ids = _ids(listas, fuentes)
     G = _generos(ids, listas, cat, R)
     F = Fechas()
@@ -162,7 +162,7 @@ def opciones(listas, cat, R, fuentes=None, idioma="es"):
     anios = Counter(a for a in (F.anio(t, cat.get(t)) for t in ids) if a)
     return {
         "fuentes": [{"nombre": l.nombre, "n": len(set(l.pistas)), "solo_lectura": l.solo_lectura,
-                     "marcada": l.nombre in fuentes} for l in sorted(todas, key=lambda l: (l.solo_lectura, -len(set(l.pistas)), norm(l.nombre)))],
+                     "marcada": l.nombre in fuentes} for l in sorted(todas, key=lambda l: (-len(set(l.pistas)), norm(l.nombre)))],
         "total": len(ids), "sin_genero": sum(1 for s, f, d in G.values() if not s and not d),
         "familias": familias, "listas_genero": listas_gen,
         "anios": {"min": min(anios) if anios else None, "max": max(anios) if anios else None,
@@ -186,7 +186,7 @@ def filtrar(listas, cat, R, filtro, F=None):
     F = F or Fechas()
     fuentes = filtro.get("fuentes")
     if not fuentes:
-        fuentes = [l.nombre for l in fuentes_disponibles(listas, R) if not l.solo_lectura]
+        fuentes = [l.nombre for l in fuentes_disponibles(listas, R)]
     ids = _ids(listas, fuentes)
     fams, subs = set(filtro.get("familias") or []), set(filtro.get("subgeneros") or [])
     por_lista = set()

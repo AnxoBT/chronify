@@ -5,7 +5,7 @@ import re
 import unicodedata
 from collections import Counter
 
-from core.config import norm, rules
+from core.config import copia_ordenada, norm, rules
 from core.exportify import buscar
 from core.fechas import Fechas
 
@@ -160,7 +160,8 @@ def comprobar(listas, cat, F=None, R=None):
         out.append({"tipo": "faltan_listas", "gravedad": "error", "lista": "", "pistas": [],
                     "texto": "No encuentro estas listas (revisa Ajustes → Tus listas): " + ", ".join(faltan)})
 
-    propias = set().union(*(set(l.pistas) for l in listas.values() if not l.ajena and not l.solo_lectura))
+    # todas tus listas cuentan igual (también Canciones que te gustan); las ignoradas ni se leen
+    propias = set().union(*(set(l.pistas) for l in listas.values() if not l.ajena))
     mix = S(nmix) if nmix else propias
     idiomas = set().union(*(S(n) for n in partes))
     nfriki = R.get("friki") or ""
@@ -273,6 +274,7 @@ def ordenar(listas, cat, F=None, R=None):
     F = F or Fechas()
     R = R or rules()
     fijas = {id(buscar(listas, n)) for n in R.get("no_reordenar", [])}
+    copias = {id(buscar(listas, n)) for n in copia_ordenada(R)}
     out = []
     for k, l in sorted(listas.items(), key=lambda kv: norm(kv[0])):
         visto, unicas = set(), []
@@ -281,9 +283,10 @@ def ordenar(listas, cat, F=None, R=None):
                 visto.add(t); unicas.append(t)
         nuevo = sorted(unicas, key=lambda t: F.clave(t, cat.get(t)))
         movidas = a_mover(unicas, nuevo) + (len(l.pistas) - len(unicas))
-        # las de solo lectura (Liked) no se tocan nunca; si el usuario quiere, se ordenan en una lista nueva
-        nueva = l.solo_lectura and bool(R.get("liked_ordenar"))
-        out.append({"lista": l.nombre, "clave": k, "fija": id(l) in fijas or l.ajena or (l.solo_lectura and not nueva),
+        # cualquier lista se puede ordenar en una copia nueva (la única forma con Liked, que Spotify no deja
+        # reordenar); las de solo lectura nunca se tocan en su sitio
+        nueva = id(l) in copias and not l.ajena
+        out.append({"lista": l.nombre, "clave": k, "fija": not nueva and (id(l) in fijas or l.ajena or l.solo_lectura),
                     "solo_lectura": l.solo_lectura, "en_lista_nueva": nueva, "pistas": len(l.pistas),
                     "ordenada": movidas == 0, "movidas": movidas, "orden": nuevo,
                     # fecha de Spotify sin revisar: ordenar las colocaría quizá mal (ver Fechas → Nuevas)

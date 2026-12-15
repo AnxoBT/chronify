@@ -23,7 +23,7 @@ const chip = (texto, n, marcada, onchange, extra = {}) => el("label", {className
 function pintarCrear() {
   const op = CR.op;
   if (!op.total) {
-    $("#crearFuentes").replaceChildren(el("div", {className: "muted"}, "Primero carga tus listas en Resumen."));
+    $("#crearFuentes").replaceChildren(vacio("Primero carga tus listas en Ordenar.", "Ir a Ordenar", irAOrdenar));
     ["#crearGeneros", "#crearAnios", "#crearResultado"].forEach(s => $(s).replaceChildren());
     return;
   }
@@ -32,11 +32,10 @@ function pintarCrear() {
   $("#crearFuentes").replaceChildren(
     el("div", {className: "row"}, el("b", {}, "Canciones de"),
       el("button", {className: "mini", onclick: () => cambiarFuentes(op.fuentes.map(f => f.nombre))}, "todas"),
-      el("button", {className: "mini", onclick: () => cambiarFuentes(op.fuentes.filter(f => !f.solo_lectura).map(f => f.nombre))}, "todas menos las que te gustan"),
       el("span", {className: "muted small"}, `${op.total.toLocaleString(LOCALE)} canciones distintas`)),
-    el("div", {className: "chips"}, ...op.fuentes.map(f => chip(f.nombre === "Liked_Songs" ? "Canciones que te gustan" : f.nombre, f.n,
+    el("div", {className: "chips"}, ...op.fuentes.map(f => chip(nombreLista(f.nombre), f.n,
       CR.fuentes.includes(f.nombre), on => cambiarFuentes(on ? [...CR.fuentes, f.nombre] : CR.fuentes.filter(x => x !== f.nombre)),
-      {dato: f.nombre !== "Liked_Songs"}))));
+      {dato: f.nombre !== LIKED}))));
   // 2. géneros: familias que se despliegan, buscador y tus listas de género
   const busca = CR.busca.trim().toLowerCase();
   const filas = op.familias.map(f => {

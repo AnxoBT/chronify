@@ -19,14 +19,19 @@ const enlaceSpotify = (tipo, x, texto, extra = {}) => {
     ...(app ? {} : {target:"_blank", rel:"noopener"}), ...extra}, texto);
 };
 const link = id => enlaceSpotify("track", id, "abrir");
+// Nombre para enseñar de una lista: «Canciones que te gustan» es Liked_Songs en Exportify y en Chronify
+const LIKED = "Liked_Songs";
+const nombreLista = n => n === LIKED ? "Canciones que te gustan" : n;
+// Estado vacío: qué falta y un botón que lleva ahí (nunca una caja en blanco)
+const vacio = (texto, boton, accion) => el("div", {className:"box vacio"}, el("p", {}, texto),
+  boton ? el("button", {className:"pri", onclick:accion}, boton) : "");
+const irAOrdenar = () => document.querySelector('#nav button[data-s="ordenar"]').click();
 
 document.querySelectorAll("#nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("#nav button, section").forEach(x => x.classList.remove("on"));
   b.classList.add("on"); $("#" + b.dataset.s).classList.add("on");
-  if (b.dataset.s === "fechas") cargarFechas();
   if (b.dataset.s === "stats") cargarStats();
   if (b.dataset.s === "crear") cargarCrear();
-  if (b.dataset.s === "historial") cargarHistorial();
 });
 
 // Móvil: deslizar a la izquierda / derecha para cambiar de pestaña, como en las redes sociales: la pestaña sigue al

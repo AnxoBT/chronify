@@ -197,8 +197,9 @@ async function mapa(paises) {
     el("button", {className:"mini", title:"Acercar", onclick: () => zoom(1.5)}, "+"),
     el("button", {className:"mini", title:"Alejar", onclick: () => zoom(1 / 1.5)}, "−"),
     el("button", {className:"mini", title:"Ver el mundo entero", onclick: () => { vb = {...base}; aplicar(); }}, "mundo entero"),
-    zoomTxt, el("span", {className:"muted small"}, matchMedia("(pointer:coarse)").matches
-      ? "· pellizca para acercar, arrastra para moverte" : "· rueda del ratón para acercar, arrastra para moverte, doble clic para volver"));
+    zoomTxt, matchMedia("(pointer:coarse)").matches
+      ? el("div", {className:"muted small", style:"flex-basis:100%"}, "Pellizca para acercar, arrastra para moverte")
+      : el("span", {className:"muted small"}, "· rueda del ratón para acercar, arrastra para moverte, doble clic para volver"));
   const grad = `linear-gradient(90deg, ${[0, .25, .5, .75, 1].map(t => verde(0.1 + 0.9 * t)).join(",")})`;
   return [g, el("div", {className:"row", style:"justify-content:space-between;margin-top:6px"},
     el("div", {className:"leyenda", style:"align-items:center;margin:0"},

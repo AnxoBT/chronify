@@ -2,19 +2,24 @@
 let ST = null;
 async function cargarStats(silencioso = false) {  // silencioso: se queda lo de antes hasta tener lo nuevo (sin saltos)
   const sel = $("#stLista");
+  cargarEscuchas();  // «Tus escuchas» (js/escuchas.js): aparte, no depende de la lista elegida
   if (!silencioso) $("#stCuerpo").replaceChildren(el("div", {className:"muted"}, "Calculando…"));
   try { ST = await api("/api/estadisticas" + (sel.value ? "?lista=" + encodeURIComponent(sel.value) : "")); }
   catch (e) { $("#stCuerpo").replaceChildren(el("div", {className:"error"}, "Error: " + e.message)); return; }
-  if (ST.error) { $("#stCuerpo").replaceChildren(el("div", {className:"error"}, ST.error)); return; }
+  if (ST.error) {  // sin listas: qué falta y cómo llegar ahí
+    $("#stCuerpo").replaceChildren(E && !E.listas.length ? vacio("Primero carga tus listas en Ordenar.", "Ir a Ordenar", irAOrdenar)
+      : el("div", {className:"error"}, ST.error));
+    return;
+  }
   sel.replaceChildren(...ST.listas.map(x => el("option", {value:x.nombre, selected:x.nombre === ST.lista},
-    `${x.favoritas ? "♥ Canciones que te gustan" : x.nombre} (${fmt(x.n)})`)));
+    `${nombreLista(x.nombre)} (${fmt(x.n)})`)));
   vigilarArtistas();
   vigilarDiscos();
   const s = ST, r = s.resumen, out = [];
   // cifras grandes
   const heroe = (v, k) => el("div", {className:"hero"}, el("div", {className:"v"}, v), el("div", {className:"k"}, k));
   out.push(el("div", {className:"heroes"},
-    heroe(fmt(r.canciones), "canciones"), heroe(fmt(r.artistas), "artistas"), heroe(fmt(Math.round(r.horas)) + " h", `de música (${(r.horas / 24).toFixed(1)} días)`),
+    heroe(fmt(r.canciones), "canciones"), heroe(fmt(r.artistas), "artistas"), heroe(fmt(Math.round(r.horas)) + " h", `de música (${(r.horas / 24).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} días)`),
     heroe(fmt(Object.keys(s.paises).length), "países"), heroe(`${r.anio_max - r.anio_min} años`, `de música, de ${r.anio_min} a ${r.anio_max}`),
     heroe(String(r.anio_mediana), "año mediano"), heroe(r.duracion_media ? mmss(r.duracion_media) : "–", "duración media"),
     heroe(r.popularidad != null ? r.popularidad + "/100" : "–", "popularidad media")));
@@ -163,6 +168,7 @@ function tuAnio(s, anios) {
   const caja = tarjeta("Resumen del año", "Lo que añadiste a tus listas cada año: artistas, países, géneros y décadas que descubriste");
   const pintar = () => {
     const a = s.anios[ANIO_ELEGIDO], y = Number(ANIO_ELEGIDO);
+    pedirImagenes(a);  // portadas y fotos para cuando abra la historia (en segundo plano)
     const chips = el("div", {className:"row", style:"margin-bottom:12px"}, ...anios.map(x => el("button",
       {className: x === ANIO_ELEGIDO ? "pri mini" : "mini", onclick: () => { ANIO_ELEGIDO = x; pintar(); }}, x)),
       el("button", {className:"pri", style:"margin-left:auto", onclick: () => verHistoria(a, y)}, `▶ Ver tu ${y}`));
@@ -173,7 +179,7 @@ function tuAnio(s, anios) {
     const M = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
     const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
     caja.replaceChildren(caja.firstChild, caja.children[1], chips,
-      el("div", {className:"heroes", style:"grid-template-columns:repeat(4,minmax(0,1fr))"},
+      el("div", {className:"heroes cuatro"},
         heroe(fmt(a.n), "canciones añadidas"), heroe(fmt(Math.round(a.minutos / 60)) + " h", "de música nueva"),
         heroe(fmt(a.n_nuevos_artistas), "artistas que descubriste"), heroe(fmt(a.nuevos_paises.length), "países nuevos"),
         heroe(fmt(a.n_nuevos_generos), "géneros nuevos"), heroe(fmt(a.dias_activos), "días con canciones nuevas"),
@@ -204,10 +210,86 @@ function tuAnio(s, anios) {
   return caja;
 }
 
-// Resumen del año a pantalla completa: una idea por diapositiva, avanza sola cada 7 s (barras arriba).
+// Portadas y fotos del resumen del año: el servidor las saca del oEmbed público de Spotify (core/imagenes.py,
+// sin cuenta) unas pocas cada vez; aquí se piden hasta que no falte ninguna. Sin red o sin imagen: iniciales.
+// Si falla la red se vuelve a probar un poco después (3 veces) y, si sigue, la próxima vez que se abra el resumen.
+const IMG = {portadas:{}, artistas:{}, pidiendo:null, hechas:new Set()};
+function clavesImagenes(a) {
+  const pistas = [a.cancion_anio.id, ...(a.canciones_top || []).map(c => c.id), ...(a.discos || []).map(d => d.pista),
+    a.antigua && a.antigua.id, a.reciente && a.reciente.id, ...(a.decadas || []).map(d => d.pista),
+    ...(a.cada_mes || []).filter(m => m.n === a.mes.n).map(m => m.cancion.id)].filter(Boolean);
+  const deMes = (a.cada_mes || []).filter(m => m.n === a.mes.n && m.artista && m.pista_artista).map(m => [m.artista, m.pista_artista]);
+  return {pistas, artistas:[...(a.artistas || []).slice(0, 5).filter(x => x.pista).map(x => [x.nombre, x.pista]), ...deMes]};
+}
+function pedirImagenes(a) {
+  const q = clavesImagenes(a), k = JSON.stringify(q);
+  if (IMG.hechas.has(k)) return Promise.resolve();
+  if (IMG.pidiendo) return IMG.pidiendo.then(() => pedirImagenes(a));
+  IMG.pidiendo = pedirPoco("/api/imagenes", q, r => {
+    Object.assign(IMG.portadas, r.portadas);
+    Object.assign(IMG.artistas, r.artistas);
+    if (window.refrescarFotos) window.refrescarFotos();
+  }).then(hecho => { if (hecho) IMG.hechas.add(k); }).finally(() => { IMG.pidiendo = null; });
+  return IMG.pidiendo;
+}
+// pide `url` hasta que el servidor diga que no queda nada (pendientes: 0) → true; con fallos de red espera y
+// reintenta (4 s, 8 s, 12 s) → false si no lo consigue (se vuelve a intentar la próxima vez)
+async function pedirPoco(url, q, cada) {
+  let fallos = 0;
+  for (let vuelta = 0; vuelta < 40; vuelta++) {
+    let r = null;
+    try { r = await api(url, q); } catch (e) {}
+    if (r) {
+      cada(r);
+      if (!r.pendientes) return true;
+      if (!r.error) { fallos = 0; continue; }
+    }
+    if (++fallos > 3) return false;
+    await new Promise(ok => setTimeout(ok, 4000 * fallos));
+  }
+  return false;
+}
+
+// Música del resumen: un fragmento de 30 s de la canción de cada pantalla (core/previews.py, búsqueda pública de
+// iTunes, sin cuenta). Clave "artista|título" (tal cual van en a.musica); solo se piden las de las pantallas que se ven.
+const MUSICA = {url:{}, hechas:new Set(), pidiendo:null};
+function pedirMusica(canciones) {
+  const k = JSON.stringify(canciones);
+  if (!canciones.length || MUSICA.hechas.has(k)) return Promise.resolve();
+  if (MUSICA.pidiendo) return MUSICA.pidiendo.then(() => pedirMusica(canciones));
+  MUSICA.pidiendo = pedirPoco("/api/previews", {canciones}, r => {
+    Object.assign(MUSICA.url, r.previews);
+    if (window.refrescarMusica) window.refrescarMusica();
+  }).then(hecho => { if (hecho) MUSICA.hechas.add(k); }).finally(() => { MUSICA.pidiendo = null; });
+  return MUSICA.pidiendo;
+}
+const SILENCIO = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+const urlImagen = k => k ? (k[0] === "t" ? IMG.portadas[k.slice(2)] : IMG.artistas[k.slice(2)]) || "" : "";
+// la imagen entra encima de las iniciales cuando ya ha cargado (si falla, se quedan las iniciales)
+function ponerFoto(caja) {
+  if (caja.dataset.puesta) return;
+  const url = urlImagen(caja.dataset.foto);
+  if (!url) return;
+  caja.dataset.puesta = "1";
+  const img = el("img", {alt:"", crossOrigin:"anonymous", decoding:"async", draggable:false});
+  img.onload = () => caja.classList.add("con-img");
+  // si falla (red del móvil a medias…) se reintenta al rato, hasta 3 veces; luego se quedan las iniciales
+  img.onerror = () => {
+    img.remove();
+    const n = Number(caja.dataset.fallos || 0) + 1;
+    caja.dataset.fallos = n;
+    if (n <= 3) setTimeout(() => { delete caja.dataset.puesta; if (caja.isConnected) ponerFoto(caja); }, 3000 * n);
+  };
+  img.src = url;
+  caja.append(img);
+}
+
+// Resumen del año a pantalla completa: una idea por pantalla, avanza sola cada 7 s (barras arriba).
 // Tocar el tercio izquierdo = atrás, el resto = adelante; mantener pulsado = pausa. Flechas/espacio y Esc o ✕ para cerrar.
-// Los textos van en nodos aparte de las cifras para que idioma.js los traduzca tal cual. Sin imágenes: Exportify no trae
-// portadas ni fotos, así que las "portadas" y los avatares se dibujan con el nombre (color e iniciales).
+// Música (MUSICA): cada pantalla tiene su canción (m: id); si no hay fragmento sigue la de antes. Arranca con el toque
+// que abre la historia, funde al cambiar, se pausa al mantener pulsado, al cerrar y en segundo plano; 🔊/🔇 arriba.
+// Los textos van en nodos aparte de las cifras para que idioma.js los traduzca tal cual. Portadas y fotos: ver IMG;
+// mientras no hay (o sin red) se dibujan con el nombre (color e iniciales). Fondo: la portada difuminada si la hay.
 const PERFILES = {
   explorador: ["Espíritu explorador", "Este año fuiste a por artistas que no conocías."],
   fiel: ["Fidelidad total", "Pocos artistas, muchas canciones: sabes lo que te gusta."],
@@ -215,6 +297,19 @@ const PERFILES = {
   nostalgico: ["Alma nostálgica", "Lo tuyo son las canciones de hace décadas."],
   al_dia: ["Siempre al día", "Añades las canciones casi en cuanto salen."],
 };
+// centro del trozo más grande de un país (path con coordenadas absolutas de mundo.json)
+function centroPais(d) {
+  if (!d) return null;
+  let mejor = null;
+  for (const trozo of d.split("M")) {
+    const n = trozo.match(/-?\d+(?:\.\d+)?/g);
+    if (n && (!mejor || n.length > mejor.length)) mejor = n;
+  }
+  if (!mejor || mejor.length < 2) return null;
+  const xs = mejor.filter((_, k) => k % 2 === 0).map(Number), ys = mejor.filter((_, k) => k % 2).map(Number);
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+}
+
 function verHistoria(a, y) {
   const QUIETO = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -222,7 +317,8 @@ function verHistoria(a, y) {
   const tono = t => [...String(t)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   const iniciales = t => String(t).replace(/\(.*?\)|\[.*?\]/g, "").split(/\s+/).filter(w => /\w/.test(w)).slice(0, 2).map(w => [...w][0].toUpperCase()).join("");
   const redondo = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
-  // cifra que sube desde 0 al abrir la diapositiva (solo el número: el texto va en otro nodo)
+  pedirImagenes(a);
+  // cifra que sube desde 0 al abrir la pantalla (solo el número: el texto va en otro nodo)
   // anio: sin separador de miles (1958, no 1.958)
   const num = (n, d = 0, anio = false) => {
     const e = el("span", {className:"h-num"}, anio ? String(QUIETO ? n : 0) : fmt(QUIETO ? n : 0));
@@ -233,24 +329,25 @@ function verHistoria(a, y) {
   const grande = (...v) => el("div", {className:"h-grande"}, ...v);
   const titular = (...v) => el("div", {className:"h-grande texto"}, ...v);
   const cifra = (n, t, d = 0) => el("div", {className:"h-d"}, el("b", {}, num(n, d)), " ", el("span", {}, t));
-  const avatar = t => el("span", {className:"h-av", style:`--h:${tono(t)}`}, iniciales(t) || "♪");
-  const lista = (xs, caras = true) => el("ol", {className:"h-lista"}, ...xs.map(x => el("li", {},
-    caras ? avatar(x.nombre) : el("span", {className:"h-punto", style:`--h:${tono(x.nombre)}`}), el("span", {}, x.nombre), el("b", {}, num(x.n)))));
-  const chips = xs => el("div", {className:"h-chips"}, ...xs.map(g => el("span", {}, g)));
-  const cancion = p => enlaceSpotify("track", p.id, p.t);
-  const portada = p => el("div", {className:"h-portada", style:`--h:${tono(p.t)}`}, el("span", {}, iniciales(p.titulo || p.t)), el("i"));
-  const barrasH = xs => {  // barras horizontales animadas (décadas)
-    const max = Math.max(1, ...xs.map(x => x.n));
-    return el("div", {className:"h-hbarras"}, ...xs.map(x => el("div", {className:"h-hb"}, el("span", {}, x.nombre),
-      el("div", {}, el("i", {style:`--w:${100 * x.n / max}%`})), el("b", {}, num(x.n)))));
+  const cancion = p => enlaceSpotify("track", p.id, p.titulo || p.t);
+  // imagen con iniciales debajo: clave "t:<id canción>" (portada) o "a:<artista>" (foto)
+  const foto = (k, texto, clase) => {
+    const c = el("div", {className:`h-foto ${clase}`, style:`--h:${tono(texto)}`}, el("span", {className:"h-ini"}, iniciales(texto) || "♪"));
+    c.dataset.foto = k;
+    ponerFoto(c);
+    return c;
   };
+  const portada = (p, clase = "h-portada") => foto("t:" + (p.id || p.pista), p.titulo || p.nombre || p.t, clase);
+  const caraArtista = (x, clase = "h-cara") => foto("a:" + x.nombre, x.nombre, clase);
+  const chips = xs => el("div", {className:"h-chips"}, ...xs.map(g => el("span", {}, g)));
   const generos = a.generos_spotify.length ? a.generos_spotify : a.generos;  // de Spotify o, si no hay, tus listas de género
-  const mesTop = a.cada_mes.find(m => m.mes === MESES.indexOf(a.mes.nombre) + 1);
+  const nMes = MESES.indexOf(a.mes.nombre) + 1, mesTop = a.cada_mes.find(m => m.mes === nMes);
   const dec = a.decadas.length ? a.decadas.reduce((x, d) => d.n > x.n ? d : x) : null;
   const ahora = new Date(), enCurso = y === ahora.getFullYear();
   const semanas = (enCurso ? Math.max(1, (ahora - new Date(y, 0, 1)) / 864e5) : 365) / 7;
   const horas = a.minutos / 60;
   const top5 = a.artistas.slice(0, 5).reduce((x, b) => x + b.n, 0);
+  const tops = a.canciones_top || [], discos = a.discos || [];
   const perfil = a.personalidad && PERFILES[a.personalidad.tipo];
   const datoPerfil = !a.personalidad ? null : {
     explorador: () => cifra(Math.round(100 * a.n_nuevos_artistas / Math.max(1, a.n_artistas)), "% de tus artistas eran nuevos"),
@@ -259,64 +356,273 @@ function verHistoria(a, y) {
     nostalgico: () => cifra(a.edad_media, "años de media tenían tus canciones al añadirlas", 1),
     al_dia: () => cifra(a.del_anio, "canciones recién salidas"),
   }[a.personalidad.tipo];
-  const tiempo = (k, p) => p ? el("div", {className:"h-tiempo"}, el("div", {className:"h-pre"}, k), el("div", {className:"h-anio"}, num(p.anio, 0, true)),
-    el("div", {}, cancion(p))) : "";
+  // una punta del viaje en el tiempo: portada grande a la izquierda; a la derecha el año enorme, título (2 líneas) y artista
+  const tiempo = (k, p) => p ? el("div", {className:"h-tiempo"}, portada(p, "h-tiempo-portada"),
+    el("div", {className:"h-tiempo-txt"}, el("div", {className:"h-tiempo-k"}, k), el("div", {className:"h-anio"}, num(p.anio, 0, true)),
+      el("div", {className:"h-tiempo-t"}, enlaceSpotify("track", p.id, p.titulo || p.t)), p.artista ? el("div", {className:"h-tiempo-a"}, p.artista) : "")) : "";
+  const dato = (v, k) => el("div", {className:"h-dato"}, el("b", {}, v), el("span", {}, k));
+  // anillo animado (días con canciones nuevas de los del año): el trazo se dibuja al abrir la pantalla (.lista)
+  const anillo = (parte, total) => {
+    const C = 2 * Math.PI * 52, f = Math.max(0, Math.min(1, parte / Math.max(1, total)));
+    return el("div", {className:"h-anillo"}, sv("svg", {viewBox:"0 0 120 120"},
+      sv("circle", {cx:60, cy:60, r:52, class:"pista"}),
+      sv("circle", {cx:60, cy:60, r:52, class:"lleno", style:`--c:${C};--f:${C * (1 - f)}`, transform:"rotate(-90 60 60)"})),
+      el("div", {}, el("b", {}, num(parte)), el("span", {}, "días con canciones nuevas")));
+  };
+  // icono grande del perfil (SVG de trazo)
+  const ICONOS = {
+    explorador: () => [sv("circle", {cx:50, cy:50, r:38}), sv("path", {d:"M50 22 L60 50 L50 78 L40 50 Z", class:"relleno"}), sv("circle", {cx:50, cy:50, r:4})],
+    fiel: () => [sv("path", {d:"M50 82 C18 60 12 42 24 30 C34 20 46 24 50 34 C54 24 66 20 76 30 C88 42 82 60 50 82 Z", class:"relleno"})],
+    eclectico: () => [sv("circle", {cx:38, cy:40, r:22}), sv("circle", {cx:62, cy:40, r:22}), sv("circle", {cx:50, cy:62, r:22})],
+    nostalgico: () => [sv("circle", {cx:50, cy:50, r:38}), sv("circle", {cx:50, cy:50, r:26}), sv("circle", {cx:50, cy:50, r:8, class:"relleno"})],
+    al_dia: () => [sv("path", {d:"M56 12 L26 56 H48 L42 88 L74 42 H52 Z", class:"relleno"})],
+  };
+  const desdeInicio = enCurso ? Math.max(1, Math.round((ahora - new Date(y, 0, 1)) / 864e5)) : (y % 4 ? 365 : 366);
+  // fondo difuminado: la primera de esas canciones que ya tenga portada (si ninguna, la primera: puede llegar luego)
+  const fondoDe = (...ps) => { const k = ps.filter(Boolean).map(p => "t:" + (p.id || p.pista)); return k.find(urlImagen) || k[0] || null; };
+  // mosaico del fondo de la portada y del cartel: portadas de las más conocidas y de los discos (sin repetir)
+  const mosaico = [...new Map([a.cancion_anio, ...tops, ...discos.map(d => ({id:d.pista, titulo:d.nombre}))].map(p => [p.id, p])).values()];
 
-  // [colores de fondo, contenido]
+  // pantallas: {g: colores de fondo (h-g0…5), fondo: imagen difuminada detrás ("t:id" / "a:nombre"), c: contenido}
   const D = [
-    [0, () => [pre("Resumen del año"), grande(String(y)), post("Lo que añadiste a tus listas, canción a canción"),
-      el("div", {className:"h-pista"}, "Toca para avanzar · mantén pulsado para pausar")]],
-    [1, () => [pre("Este año añadiste"), grande(num(a.n)), post("canciones nuevas a tus listas"),
-      cifra(a.dias_activos, "días con canciones nuevas"), cifra(redondo(a.n / semanas), "canciones por semana de media", 1)]],
-    [2, () => [pre("Eso es"), grande(num(horas >= 2 ? Math.round(horas) : a.minutos), el("small", {}, horas >= 2 ? " h" : " min")), post("de música nueva"),
-      el("div", {className:"h-comparas"},
-        el("div", {}, el("b", {}, num(redondo(a.minutos / 1440), 1)), el("span", {}, "días seguidos de música")),
-        el("div", {}, el("b", {}, num(Math.round(a.minutos / 45))), el("span", {}, "discos de 45 minutos")),
-        a.cancion_anio.seg ? el("div", {}, el("b", {}, num(Math.round(a.minutos * 60 / a.cancion_anio.seg))), el("span", {}, "veces tu canción del año")) : "")]],
-    [3, () => {
-      const max = Math.max(1, ...a.por_mes);
-      return [pre("Mes a mes"), el("div", {className:"h-meses"}, ...a.por_mes.map((n, i) => el("div", {className: i + 1 === MESES.indexOf(a.mes.nombre) + 1 ? "h-mes top" : "h-mes"},
-          el("b", {}, n ? fmt(n) : ""), el("div", {}, el("i", {style:`--h:${100 * n / max}%;--i:${i}`})), el("span", {}, M[i])))),
-        el("div", {className:"h-pre", style:"margin-top:22px"}, "Tu mes más fuerte"), titular(a.mes.nombre), cifra(a.mes.n, "canciones añadidas"),
-        mesTop && mesTop.artista ? el("div", {className:"h-d"}, el("span", {}, "Artista del mes"), ": ", el("b", {}, mesTop.artista)) : ""];
-    }],
-    [4, () => [pre("El día que más añadiste"), grande(a.dia.fecha), post(a.dia.semana), cifra(a.dia.n, "canciones añadidas"),
-      el("div", {className:"h-d"}, el("span", {}, "tu día de la semana para añadir"), ": ", el("b", {}, a.dia_semana.nombre))]],
-    [5, () => [pre("Descubriste"), grande(num(a.n_nuevos_artistas)), post("artistas nuevos"), cifra(a.n_artistas, "artistas distintos en total"),
-      a.artistas.length ? el("div", {className:"h-sub"}, "Los artistas que más añadiste") : "", lista(a.artistas.slice(0, 5))]],
-    generos.length && [0, () => [pre(a.generos_spotify.length ? "Tu género del año" : "Tu lista de género del año"), titular(generos[0].nombre),
-      cifra(generos[0].n, "canciones añadidas"), lista(generos.slice(1, 6), false)]],
-    a.n_nuevos_generos && [1, () => [pre("Géneros nuevos para ti"), grande(num(a.n_nuevos_generos)), chips(a.nuevos_generos)]],
-    dec && [2, () => [pre("Tu década favorita"), grande(dec.decada), cifra(dec.n, "canciones añadidas"),
-      barrasH(a.decadas.map(d => ({nombre:d.decada, n:d.n}))),
-      a.edad_media != null ? cifra(a.edad_media, "años de media tenían tus canciones al añadirlas", 1) : ""]],
-    (a.antigua || a.reciente) && [3, () => [pre("Viaje en el tiempo"), el("div", {className:"h-tiempos"},
-      tiempo("La más antigua que añadiste", a.antigua), tiempo("La más nueva que añadiste", a.reciente)),
-      cifra(a.del_anio, "canciones recién salidas")]],
-    a.nuevos_paises.length && [4, () => [pre("Países nuevos en tus listas"), grande(num(a.nuevos_paises.length)), chips(a.nuevos_paises.map(nombrePais))]],
-    [5, () => [pre("Tu canción del año"), portada(a.cancion_anio), el("div", {className:"h-titulo"}, cancion(a.cancion_anio)),
-      post("La más conocida de las que añadiste")]],
-    perfil && [0, () => [pre("Tu perfil del año"), el("div", {className:"h-perfil"}, perfil[0]), post(perfil[1]), datoPerfil()]],
-    [1, () => [el("div", {className:"h-poster"},
+    {g:0, m:(tops[1] || a.cancion_anio).id, capa: () => el("div", {className:"h-collage"}, ...Array.from({length:30}, (_, k) => portada(mosaico[k % mosaico.length], "h-tesela"))),
+      c: () => [pre("Resumen del año"), grande(String(y)), post("Lo que añadiste a tus listas, canción a canción"),
+      el("div", {className:"h-pista"}, "Toca para avanzar · mantén pulsado para pausar")]},
+    {g:1, m:(tops[2] || tops[1] || a.cancion_anio).id, c: () => [pre("Este año añadiste"), grande(num(a.n)), post("canciones nuevas a tus listas"),
+      el("div", {className:"h-cifras"}, anillo(a.dias_activos, desdeInicio),
+        el("div", {className:"h-datos"},
+          dato(el("span", {}, num(horas >= 2 ? Math.round(horas) : a.minutos), horas >= 2 ? " h" : " min"), "de música nueva"),
+          dato(num(redondo(a.n / semanas), 1), "canciones por semana de media"),
+          dato(num(a.n_artistas), "artistas distintos en total")))]},
+    a.artistas.length && {g:2, m:a.artistas[0].pista, fondo:"a:" + a.artistas[0].nombre, c: () => [pre("Tu artista del año"),
+      caraArtista(a.artistas[0], "h-cara grande"), titular(a.artistas[0].nombre), cifra(a.artistas[0].n, "canciones añadidas"),
+      a.artistas.length > 1 ? el("ol", {className:"h-ranking", start:2}, ...a.artistas.slice(1, 5).map(x => el("li", {},
+        caraArtista(x), el("span", {}, x.nombre), el("b", {}, num(x.n))))) : "",
+      el("div", {className:"h-d"}, el("b", {}, num(a.n_nuevos_artistas)), " ", el("span", {}, "artistas que descubriste"))]},
+    {g:5, m:a.cancion_anio.id, fondo:"t:" + a.cancion_anio.id, c: () => [pre("Tu canción del año"), portada(a.cancion_anio, "h-portada"),
+      el("div", {className:"h-titulo"}, cancion(a.cancion_anio)), el("div", {className:"h-artista"}, a.cancion_anio.artista || ""),
+      post("La más conocida de las que añadiste"),
+      tops.length > 1 ? el("div", {className:"h-fila"}, ...tops.slice(1, 5).map(p => el("div", {className:"h-fila-c"},
+        portada(p, "h-mini"), el("span", {}, p.titulo || p.t)))) : ""]},
+    discos.length >= 2 && {g:3, m:discos[0].pista, fondo:"t:" + discos[0].pista, c: () => [pre("Tus discos del año"),
+      el("div", {className:"h-discos"}, ...discos.slice(0, 6).map((d, k) => el("div", {className:"h-disco", style:`--k:${k}`},
+        portada(d, "h-cuadro"), el("b", {}, d.nombre), el("span", {}, d.artista), el("small", {}, el("span", {}, num(d.n)), " ", el("span", {}, d.n === 1 ? "canción" : "canciones"))))),
+      post("Los discos de los que más canciones añadiste")]},
+    {g:4, m:mesTop && mesTop.cancion.id, fondo:fondoDe(mesTop && mesTop.cancion), c: () => {
+      // el mes ganador en grande sobre su portada; debajo las 12 columnas (la ganadora con su cifra) y dos fichas iguales
+      const max = Math.max(1, ...a.por_mes), [dd, mm] = a.dia.fecha.split("/").map(Number), cm = mesTop && mesTop.cancion;
+      return [pre("Tu mes más fuerte"),
+        el("div", {className:"h-mesgan"}, cm ? portada(cm, "h-mesgan-fondo") : "", el("i", {className:"h-mesgan-velo"}),
+          el("div", {className:"h-mesgan-nombre"}, a.mes.nombre),
+          el("div", {className:"h-mesgan-n"}, el("b", {}, num(a.mes.n)), " ", el("span", {}, "canciones añadidas")),
+          cm ? el("div", {className:"h-mesgan-c"}, portada(cm, "h-mesgan-mini"),
+            el("div", {}, el("small", {}, "La más conocida del mes"), el("b", {}, cancion(cm)), el("span", {}, cm.artista || ""))) : ""),
+        el("div", {className:"h-meses"}, ...a.por_mes.map((n, i) => el("div", {className: i + 1 === nMes ? "h-mes top" : "h-mes"},
+          el("b", {}, i + 1 === nMes ? fmt(n) : ""), el("div", {}, el("i", {style:`--h:${100 * n / max}%;--i:${i}`})), el("span", {}, M[i])))),
+        el("div", {className:"h-par"},
+          mesTop && mesTop.artista ? el("div", {className:"h-ficha"}, caraArtista({nombre:mesTop.artista}),
+            el("div", {}, el("small", {}, "Artista del mes"), el("b", {}, mesTop.artista),
+              mesTop.n_artista ? el("span", {}, num(mesTop.n_artista), " ", el("span", {}, mesTop.n_artista === 1 ? "canción" : "canciones")) : "")) : "",
+          el("div", {className:"h-ficha"}, el("div", {className:"h-calendario"}, el("span", {}, M[(mm || 1) - 1]), el("b", {}, String(dd || ""))),
+            el("div", {}, el("small", {}, "El día que más añadiste"), el("b", {}, a.dia.semana),
+              el("span", {}, num(a.dia.n), " ", el("span", {}, a.dia.n === 1 ? "canción" : "canciones")))))];
+    }},
+    dec && {g:2, m:dec.pista, fondo:fondoDe(dec), c: () => {
+      const max = Math.max(1, ...a.decadas.map(d => d.n));
+      return [pre("Tu década favorita"), grande(dec.decada), cifra(dec.n, "canciones añadidas"),
+        el("div", {className:"h-decadas", style:`--n:${a.decadas.length}`}, ...a.decadas.map((d, k) => el("div", {className: d === dec ? "h-dec top" : "h-dec"},
+          el("div", {}, d.pista ? portada({pista:d.pista, titulo:d.decada}, "h-dec-portada") : "", el("i", {style:`--h:${100 * d.n / max}%;--i:${k}`})),
+          el("b", {}, num(d.n)), el("span", {}, d.decada)))),
+        a.edad_media != null ? cifra(a.edad_media, "años de media tenían tus canciones al añadirlas", 1) : ""];
+    }},
+    (a.antigua || a.reciente) && {g:3, m:(a.antigua || a.reciente).id, fondo:fondoDe(a.antigua, a.reciente), c: () => {
+      // vertical: arriba la más antigua, abajo la más nueva y entre medias una regla con los años de distancia (en su fila: no pisa nada)
+      const dif = a.antigua && a.reciente ? a.reciente.anio - a.antigua.anio : null;
+      return [pre("Viaje en el tiempo"), el("div", {className:"h-viaje"},
+        tiempo("La más antigua que añadiste", a.antigua),
+        dif != null ? el("div", {className:"h-regla"}, el("i"),
+          el("div", {className:"h-pildora"}, el("b", {}, num(dif)), " ", el("span", {}, dif === 1 ? "año de distancia" : "años de distancia"))) : "",
+        tiempo("La más nueva que añadiste", a.reciente)),
+        cifra(a.del_anio, "canciones recién salidas")];
+    }},
+    generos.length && {g:0, m:(tops[3] || tops[0] || {}).id, fondo:fondoDe(tops[2], tops[0]), c: () => [pre(a.generos_spotify.length ? "Tu género del año" : "Tu lista de género del año"), titular(generos[0].nombre),
+      cifra(generos[0].n, "canciones añadidas"),
+      el("div", {className:"h-burbujas"}, ...generos.slice(0, 7).map((g, k) => el("div", {className:"h-burbuja",
+        style:`--s:${Math.round(64 + 116 * Math.sqrt(g.n / generos[0].n))};--h:${tono(g.nombre)};--k:${k}`}, el("span", {}, g.nombre), el("b", {}, num(g.n))))),
+      a.n_nuevos_generos ? el("div", {className:"h-sub"}, el("span", {}, "Géneros nuevos para ti"), ": ", num(a.n_nuevos_generos)) : "",
+      a.n_nuevos_generos ? chips(a.nuevos_generos) : ""]},
+    a.nuevos_paises.length && {g:4, m:(a.artistas[1] || a.artistas[0] || {}).pista, fondo:a.artistas.length ? "a:" + a.artistas[0].nombre : null, c: () => {
+      const caja = el("div", {className:"h-mapa"}), nuevos = new Set(a.nuevos_paises);
+      const pintar = M => {
+        const g = sv("svg", {viewBox:`-8 -8 ${M.w + 16} ${M.h + 16}`});
+        for (const m of M.paises) {
+          const n = nuevos.has(m.c);
+          if (m.d) g.append(sv("path", {d:m.d, class: n ? "nuevo" : ""}));
+          // un punto en cada país nuevo: los pequeños (Líbano, Estonia…) apenas se ven solo con el color
+          const c = n && (m.p || centroPais(m.d));
+          if (c) g.append(sv("circle", {cx:c[0], cy:c[1], r:20, class:"halo"}), sv("circle", {cx:c[0], cy:c[1], r:9, class:"nuevo punto"}));
+        }
+        caja.append(g);
+      };
+      MUNDO ? pintar(MUNDO) : api("/mundo.json").then(M => { MUNDO = M; pintar(M); }).catch(() => caja.remove());
+      return [pre("Países nuevos en tus listas"), grande(num(a.nuevos_paises.length)), caja, chips(a.nuevos_paises.map(nombrePais))];
+    }},
+    perfil && {g:1, m:(tops[4] || {}).id || (a.artistas[2] || {}).pista, fondo:a.artistas.length ? "a:" + a.artistas[0].nombre : null, c: () => [pre("Tu perfil del año"),
+      el("div", {className:"h-perfil-tarjeta"},
+        el("div", {className:"h-icono"}, sv("svg", {viewBox:"0 0 100 100"}, ...(ICONOS[a.personalidad.tipo] || ICONOS.explorador)())),
+        el("div", {className:"h-perfil"}, perfil[0]), post(perfil[1]), datoPerfil(),
+        a.artistas.length ? el("div", {className:"h-caras"}, ...a.artistas.slice(0, 5).map(x => caraArtista(x))) : "")]},
+    {g:5, m:a.cancion_anio.id, fondo:"t:" + a.cancion_anio.id, c: () => [el("div", {className:"h-poster"},
       el("div", {className:"h-poster-cab"}, el("img", {src: (document.querySelector(".logo img") || {}).src || "", alt:""}), el("b", {}, "Chronify"),
         el("span", {}, "Resumen del año"), el("span", {className:"h-poster-anio"}, String(y))),
+      el("div", {className:"h-poster-tira"}, ...mosaico.slice(0, 5).map(p => portada(p, "h-cuadro"))),
       perfil ? el("div", {className:"h-poster-perfil"}, perfil[0]) : "",
       el("div", {className:"h-rejilla"}, ...[[num(a.n), "canciones añadidas"], [el("span", {}, num(Math.round(horas)), " h"), "de música nueva"],
         [num(a.n_nuevos_artistas), "artistas que descubriste"], [num(a.n_nuevos_generos), "géneros nuevos"]]
         .map(([v, k]) => el("div", {}, el("div", {className:"v"}, v), el("div", {className:"k"}, k)))),
       el("div", {className:"h-poster-cols"},
-        el("div", {}, el("div", {className:"k"}, "Tus artistas"), el("ol", {}, ...a.artistas.slice(0, 3).map(x => el("li", {}, x.nombre)))),
+        el("div", {}, el("div", {className:"k"}, "Tus artistas"), el("ol", {}, ...a.artistas.slice(0, 3).map(x => el("li", {}, caraArtista(x, "h-cara peq"), el("span", {}, x.nombre))))),
         el("div", {}, el("div", {className:"k"}, "Tu canción del año"), el("div", {className:"v"}, cancion(a.cancion_anio)),
           el("div", {className:"k", style:"margin-top:10px"}, "Tu mes más fuerte"), el("div", {className:"v"}, a.mes.nombre),
-          generos[0] ? el("div", {className:"k", style:"margin-top:10px"}, "Tu género del año") : "", generos[0] ? el("div", {className:"v"}, generos[0].nombre) : "")))]],
+          generos[0] ? el("div", {className:"k", style:"margin-top:10px"}, "Tu género del año") : "", generos[0] ? el("div", {className:"v"}, generos[0].nombre) : ""))),
+      el("button", {className:"h-guardar", onclick: () => guardarCartel()}, "Guardar imagen")]},
   ].filter(Boolean);
+
+  // el cartel como imagen (1080×1350) para compartirlo: dibujado en un canvas con las mismas cifras
+  async function guardarCartel() {
+    const W = 1080, H = 1350, cv = el("canvas", {width:W, height:H}), x = cv.getContext("2d");
+    const cargar = url => new Promise(ok => { if (!url) return ok(null); const i = new Image(); i.crossOrigin = "anonymous";
+      i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; });
+    const tr = t => traducirTexto(t);  // el canvas no pasa por idioma.js
+    const g = x.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, "#1d0f33"); g.addColorStop(1, "#0b2c2a");
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const fondo = await cargar(urlImagen("t:" + a.cancion_anio.id));
+    if (fondo) { x.save(); x.filter = "blur(60px) brightness(.5) saturate(1.4)"; x.drawImage(fondo, -150, -150, W + 300, H + 300); x.restore(); }
+    x.fillStyle = "#fff"; x.textBaseline = "alphabetic";
+    const fuente = (p, w = 800) => { x.font = `${w} ${p}px system-ui, -apple-system, "Segoe UI", sans-serif`; };
+    const corta = (t, max) => { t = String(t); while (x.measureText(t).width > max && t.length > 1) t = t.slice(0, -2) + "…"; return t; };
+    fuente(34, 700); x.globalAlpha = .8; x.fillText(`Chronify · ${tr("Resumen del año")}`, 80, 110); x.globalAlpha = 1;
+    fuente(150, 900); x.fillText(String(y), 74, 260);
+    const ims = await Promise.all(mosaico.slice(0, 4).map(p => cargar(urlImagen("t:" + p.id))));
+    ims.forEach((im, k) => {
+      const X = 80 + k * 236, Y = 310, L = 212;
+      x.save(); x.beginPath(); x.roundRect(X, Y, L, L, 22); x.clip();
+      if (im) x.drawImage(im, X, Y, L, L); else { x.fillStyle = `hsl(${tono(mosaico[k].titulo || mosaico[k].t)} 60% 40%)`; x.fillRect(X, Y, L, L); }
+      x.restore();
+    });
+    if (perfil) { fuente(64, 900); x.fillText(corta(tr(perfil[0]), W - 160), 80, 640); }
+    [[fmt(a.n), "canciones añadidas"], [fmt(Math.round(horas)) + " h", "de música nueva"],
+     [fmt(a.n_nuevos_artistas), "artistas que descubriste"], [fmt(a.n_nuevos_generos), "géneros nuevos"]].forEach(([v, k], j) => {
+      const X = 80 + (j % 2) * 470, Y = 700 + Math.floor(j / 2) * 170;
+      x.fillStyle = "rgba(255,255,255,.1)"; x.beginPath(); x.roundRect(X, Y, 450, 150, 24); x.fill();
+      x.fillStyle = "#fff"; fuente(70, 900); x.fillText(v, X + 28, Y + 86); fuente(28, 600); x.globalAlpha = .8; x.fillText(corta(tr(k), 400), X + 28, Y + 126); x.globalAlpha = 1;
+    });
+    fuente(28, 700); x.globalAlpha = .7; x.fillText(tr("Tus artistas").toUpperCase(), 80, 1090); x.fillText(tr("Tu canción del año").toUpperCase(), 560, 1090); x.globalAlpha = 1;
+    fuente(36, 800);
+    a.artistas.slice(0, 3).forEach((t, k) => x.fillText(corta(`${k + 1}. ${t.nombre}`, 440), 80, 1145 + k * 52));
+    x.fillText(corta(a.cancion_anio.titulo || a.cancion_anio.t, 440), 560, 1145);
+    fuente(30, 500); x.globalAlpha = .8; x.fillText(corta(a.cancion_anio.artista || "", 440), 560, 1192); x.globalAlpha = 1;
+    const blob = await new Promise(ok => cv.toBlob(ok, "image/png"));
+    if (!blob) return toast("No se pudo crear la imagen");
+    const nombre = `chronify-${y}.png`, f = new File([blob], nombre, {type:"image/png"});
+    try {
+      // en el móvil, el menú de compartir del sistema; en el PC se descarga
+      if (TACTIL && navigator.canShare && navigator.canShare({files:[f]})) return await navigator.share({files:[f]});
+    } catch (e) { if (e.name === "AbortError") return; }
+    const u = URL.createObjectURL(blob);
+    el("a", {href:u, download:nombre}).click();
+    setTimeout(() => URL.revokeObjectURL(u), 5000);
+    toast("Imagen guardada en Descargas");
+  }
 
   const barras = el("div", {className:"h-barras"});
   const caja = el("div", {className:"historia"});
   caja.setAttribute("role", "dialog");
   caja.setAttribute("aria-modal", "true");
   const cerrarB = el("button", {className:"h-cerrar", title:"Cerrar", onclick: () => cerrar()}, "✕");
-  let i = 0, pulsado = null;
+  let i = 0, pulsado = null, abierta = true;
+
+  // música: un solo <audio> (se "desbloquea" aquí, dentro del toque que abre la historia) que cambia de canción
+  const info = a.musica || {}, VOL = .45, CLAVE_SONIDO = "chronify_historia_sonido";
+  const claveDe = id => id && info[id] && info[id][0] && info[id][1] ? info[id][0] + "|" + info[id][1] : "";
+  let conSonido = localStorage.getItem(CLAVE_SONIDO) !== "0", suena = "", fundido = 0;
+  const audio = new Audio();
+  Object.assign(audio, {preload:"auto", crossOrigin:"anonymous", volume:0});
+  for (const ev of ["playing", "pause"]) audio.addEventListener(ev, () => pintarSuena());  // las ondas, solo mientras suena
+  const fundir = (hasta, ms, luego) => {
+    cancelAnimationFrame(fundido);
+    const v0 = audio.volume, t0 = performance.now();
+    const paso = t => {
+      const x = Math.min(1, Math.max(0, (t - t0) / ms));
+      audio.volume = Math.min(1, Math.max(0, v0 + (hasta - v0) * x));
+      if (x < 1) fundido = requestAnimationFrame(paso); else if (luego) luego();
+    };
+    fundido = requestAnimationFrame(paso);
+  };
+  let enFondo = false;
+  const puedeSonar = () => abierta && conSonido && !pulsado && !document.hidden && !enFondo;
+  const reanudar = () => { if (suena && audio.paused && puedeSonar()) audio.play().then(() => fundir(VOL, 600)).catch(() => {}); };
+  // la canción de la pantalla actual; si no tiene (o aún no se sabe) sigue la que sonaba
+  const sonar = () => {
+    const id = D[i] && D[i].m, url = MUSICA.url[claveDe(id)] || "";
+    if (!puedeSonar()) return;
+    if (!url || url === suena) return reanudar();
+    const poner = () => {
+      if (!abierta) return;
+      suena = url; suenaId = id; audio.loop = true; audio.src = url; audio.volume = 0;
+      pintarSuena();
+      audio.play().then(() => fundir(VOL, 900)).catch(() => {});
+    };
+    if (suena && !audio.paused) fundir(0, 350, poner); else poner();
+  };
+  const callar = (ms = 250) => fundir(0, ms, () => audio.pause());
+  const sonidoB = el("button", {className:"h-sonido", onclick: () => {
+    conSonido = !conSonido;
+    localStorage.setItem(CLAVE_SONIDO, conSonido ? "1" : "0");
+    pintarSonido();
+    conSonido ? sonar() : callar();
+  }});
+  const pintarSonido = () => {
+    sonidoB.textContent = conSonido ? "🔊" : "🔇"; sonidoB.title = traducirTexto(conSonido ? "Quitar el sonido" : "Poner el sonido");
+    sonidoB.setAttribute("aria-label", sonidoB.title);
+    pintarSuena();
+  };
+  // «está sonando» arriba a la izquierda, como en las historias de las redes: portada mini, «Canción · Artista» (se
+  // desplaza si no cabe) y ondas mientras suena. Oculto si no suena nada; atenuado si está silenciado
+  const suenaE = el("div", {className:"h-suena"});
+  suenaE.dataset.sinTraducir = "";
+  let suenaId = "";
+  const marquesina = c => {
+    const d = c.firstChild ? c.firstChild.scrollWidth - c.clientWidth : 0;
+    c.classList.toggle("largo", d > 2);
+    c.style.setProperty("--x", `${-d - 14}px`);
+    c.style.setProperty("--t", `${Math.max(7, 4 + d / 20)}s`);
+  };
+  function pintarSuena() {
+    const x = suenaId && info[suenaId];
+    suenaE.hidden = !x || !suena;
+    if (!x) return;
+    suenaE.classList.toggle("mudo", !conSonido);
+    suenaE.classList.toggle("parado", !conSonido || audio.paused);
+    if (suenaE.dataset.id === suenaId) return;
+    suenaE.dataset.id = suenaId;
+    const t = el("div", {className:"h-suena-t"}, el("span", {}, [x[1], x[0]].filter(Boolean).join(" · ")));
+    suenaE.replaceChildren(portada({id:suenaId, titulo:x[1]}, "h-suena-portada"), t,
+      el("i", {className:"h-ondas"}, el("b"), el("b"), el("b"), el("b")));
+    requestAnimationFrame(() => marquesina(t));
+  }
+  const medir = () => { const t = suenaE.querySelector(".h-suena-t"); if (t) marquesina(t); };
+  addEventListener("resize", medir);
+  const cab = el("div", {className:"h-cab"}, suenaE, sonidoB, cerrarB);
+  pintarSonido();
+  if (conSonido) { audio.src = SILENCIO; audio.play().catch(() => {}); }  // dentro del toque: luego ya puede sonar sola (sin loop: vacío)
+  const segundoPlano = () => document.hidden || enFondo ? audio.pause() : reanudar();
+  document.addEventListener("visibilitychange", segundoPlano);
+  window.refrescarMusica = sonar;
+  window.musicaEnFondo = si => { enFondo = si; segundoPlano(); };  // la app de Android al pasar a segundo plano
+  const vistas = new Map(D.filter(d => claveDe(d.m)).map(d => [claveDe(d.m), info[d.m]]));  // en el orden de las pantallas
+  pedirMusica([...vistas.values()]);
   const contar = raiz => {
     for (const e of raiz.querySelectorAll(".h-num")) {
       const n = Number(e.dataset.n), d = Number(e.dataset.d), t0 = performance.now(), dur = 1100;
@@ -330,19 +636,22 @@ function verHistoria(a, y) {
       requestAnimationFrame(paso);
     }
   };
+  // llegan imágenes nuevas (pedirImagenes): se ponen en lo que ya está pintado
+  window.refrescarFotos = () => caja.querySelectorAll(".h-foto:not(.con-img)").forEach(ponerFoto);
   const ir = n => {
     if (n < 0) n = 0;
-    if (n >= D.length) return cerrar();
+    if (n >= D.length) return;  // en la tarjeta final se queda (para guardar la imagen): se cierra con ✕, Esc o atrás, como en UniSync
     i = n;
     barras.replaceChildren(...D.map((_, k) => el("div", {className: k < i ? "h-barra hecha" : k === i ? "h-barra on" : "h-barra"}, el("i"))));
-    // la última se queda puesta (se cierra con ✕, Esc o tocando adelante)
+    // la última se queda puesta (se cierra con ✕, Esc o atrás)
     if (i < D.length - 1) barras.children[i].firstChild.addEventListener("animationend", () => ir(i + 1), {once:true});
-    const centro = el("div", {className:"h-centro"}, ...D[i][1]());
+    const d = D[i], centro = el("div", {className:"h-centro"}, ...d.c());
     [...centro.children].forEach((c, k) => c.style.setProperty("--i", k));  // entrada escalonada
-    const diapo = el("div", {className:`h-diapo h-g${D[i][0]}`}, el("i", {className:"h-blob b1"}), el("i", {className:"h-blob b2"}), el("i", {className:"h-blob b3"}),
-      el("div", {className:"h-scroll"}, centro));
-    caja.replaceChildren(barras, cerrarB, diapo);
+    const diapo = el("div", {className:`h-diapo h-g${d.g}`}, el("i", {className:"h-blob b1"}), el("i", {className:"h-blob b2"}), el("i", {className:"h-blob b3"}),
+      d.fondo ? foto(d.fondo, "", "h-fondo") : "", d.capa ? d.capa() : "", el("i", {className:"h-velo"}), el("div", {className:"h-scroll"}, centro));
+    caja.replaceChildren(barras, cab, diapo);
     contar(diapo);
+    sonar();
     requestAnimationFrame(() => requestAnimationFrame(() => diapo.classList.add("lista")));  // arranca las barras de las gráficas
   };
   const tecla = e => {
@@ -350,20 +659,29 @@ function verHistoria(a, y) {
     else if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); ir(i + 1); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); ir(i - 1); }
   };
-  function cerrar() { removeEventListener("keydown", tecla); caja.remove(); document.body.style.overflow = ""; window.cerrarHistoria = null; }
+  function cerrar() {
+    removeEventListener("keydown", tecla); removeEventListener("resize", medir); caja.remove(); document.body.style.overflow = "";
+    window.cerrarHistoria = null; window.refrescarFotos = null; window.refrescarMusica = null; window.musicaEnFondo = null;
+    abierta = false;
+    document.removeEventListener("visibilitychange", segundoPlano);
+    fundir(0, 300, () => { audio.pause(); audio.removeAttribute("src"); audio.load(); });
+  }
   window.cerrarHistoria = cerrar;  // el botón atrás del móvil la cierra (atrasApp)
-  // mantener pulsado pausa; un toque corto pasa de diapositiva (salvo en enlaces y botones)
+  // mantener pulsado pausa; un toque corto pasa de pantalla (salvo en enlaces y botones)
   caja.addEventListener("pointerdown", e => {
     if (e.target.closest("a, button")) return;
     pulsado = {t: Date.now(), x: e.clientX};
     caja.classList.add("pausa");
+    pulsado.h = setTimeout(() => { if (pulsado) callar(200); }, 250);  // mantener pulsado: también la música
   });
   const soltar = e => {
     if (!pulsado) return;
     caja.classList.remove("pausa");
     const corto = Date.now() - pulsado.t < 250, x = pulsado.x;
+    clearTimeout(pulsado.h);
     pulsado = null;
     if (corto && e.type === "pointerup") ir(x < innerWidth / 3 ? i - 1 : i + 1);
+    else reanudar();
   };
   caja.addEventListener("pointerup", soltar);
   caja.addEventListener("pointercancel", soltar);
@@ -400,9 +718,9 @@ function refrescarStatsLuego() {
   }, 1500);
 }
 
-function sinPais(lista) {
-  const caja = el("div", {style:"max-height:330px;overflow:auto"});
-  caja.append(...lista.slice(0, 150).map(a => {
+// sin desplazamiento propio (en el móvil atrapaba el dedo): las primeras y «Ver todos (N)» despliega el resto
+function sinPais(lista, cuantas = 8) {
+  const fila_ = a => {
     const inp = el("input", {size:3, maxLength:2, placeholder:"ES", style:"width:46px;padding:3px 6px"});
     const guardar = async () => {
       try { await api("/api/artista", {nombre:a.nombre, pais:inp.value}); toast(`${a.nombre}: ${inp.value.toUpperCase()}`); fila.style.opacity = .4; refrescarStatsLuego(); }
@@ -411,7 +729,13 @@ function sinPais(lista) {
     const fila = el("div", {className:"row", style:"gap:6px;margin:3px 0;font-size:13px"}, inp, el("button", {className:"mini", onclick:guardar}, "ok"),
       el("span", {}, a.nombre), el("span", {className:"muted small"}, `${a.n} canc.${a.buscado ? "" : " · sin buscar aún"}`));
     return fila;
-  }));
+  };
+  const caja = el("div", {}, ...lista.slice(0, cuantas).map(fila_));
+  if (lista.length > cuantas) {
+    const todos = el("a", {href:"#", className:"small", style:"display:inline-block;margin-top:6px"}, `Ver todos (${fmt(lista.length)})`);
+    todos.onclick = e => { e.preventDefault(); todos.replaceWith(...lista.slice(cuantas).map(fila_)); };
+    caja.append(todos);
+  }
   return caja;
 }
 
@@ -445,7 +769,7 @@ function tarjetasDiscos(d) {
   const tips = x => [el("b", {}, `${x.artista} - ${x.disco}`), el("div", {className:"muted"}, x.titulos.join(" · ") + (x.n > x.titulos.length ? " …" : ""))];
   const out = [];
   out.push(ancho(tarjeta("Tus discos", `Canciones de la lista agrupadas por disco y artista (los singles y EP, aparte). El total de canciones y la duración de cada disco salen de MusicBrainz: ${fmt(r.con_total)} de ${fmt(r.discos)} discos con dato.`,
-    el("div", {className:"heroes", style:"grid-template-columns:repeat(4,minmax(0,1fr))"},
+    el("div", {className:"heroes cuatro"},
       heroe(fmt(r.discos), "discos distintos"), heroe(r.media != null ? fmt(r.media) : "–", "canciones por disco de media"),
       heroe(fmt(r.completos), "discos completos"), heroe(r.edad_media != null ? `${r.edad_media} años` : "–", "edad media de tus discos")),
     sinDatos ? el("div", {className:"muted small"}, aviso) : "")));

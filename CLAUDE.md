@@ -26,14 +26,20 @@ desde la v1.5.0 **sirve para cualquiera**: sin configurar nada ordena cualquier 
    posteriores lo actualizan. Listas por **nombre exacto** (`Español` ≠ `español`).
    **Listas de otros usuarios (p. ej. una `español` que sigues de otra persona) se descartan enteras**: el usuario no quiere
    que se lean ni toquen. En CSV se detectan por `Added By`; por API, por `owner.id` (ni se abren).
-   `rules.json > ignorar` (DJ, Saved_Albums): fuera. `solo_lectura` (Liked_Songs): se lee, **nunca** se
-   ordena ni modifica (el usuario la quiere para una función futura). Desde nov-2026 el CSV trae `ISRC`.
+   `rules.json > ignorar` (DJ, Saved_Albums): fuera. `solo_lectura` (Liked_Songs por defecto): se lee y cuenta como
+   cualquier otra lista, pero **nunca** se ordena en su sitio ni se le añaden/quitan canciones. Desde nov-2026 el CSV trae `ISRC`.
 3. `core/fechas.py`: fecha efectiva de cada pista = `fechas.json` si existe, si no la de Spotify
    (marcada `spotify-sin-verificar`). Clave de orden = `(fecha normalizada, orden, etiqueta)`;
    `'1967'` → `'1967-00-00'` (solo año va antes que cualquier día de ese año). `orden` = posición en el
    orden verificado a mano; desempata y reproduce exactamente el orden histórico.
 4. `core/analisis.py`: `comprobar()` genera avisos; `ordenar()` calcula el orden cronológico de cada lista.
-5. Web local (`web/server.py`, `web/index.html`) en http://127.0.0.1:8766; `app.py` la abre en ventana
+5. Web local (`web/server.py`, `web/index.html`) en http://127.0.0.1:8766. **4 pestañas** (v1.6.0), una por función:
+   **Ordenar** (leer listas + cifras, «Lo que no cuadra» = avisos de `comprobar`, «Ordenar cada lista» = una tarjeta por
+   lista con estado y botón, y «Fechas por revisar» plegable), **Crear**, **Estadísticas** y **Ajustes** (Idioma,
+   Sincronizar, Tus listas, Cuenta de Spotify plegada si no está conectada, Copia, Historial, Avanzado = carpetas de
+   Exportify + token de GitHub, Acerca de = versión, guía y novedades). Lo plegable son `<details class="plegable">`;
+   las explicaciones largas van en `<details class="como">` «ⓘ Cómo funciona». `irA(pestaña, selector)` abre lo plegado
+   donde está el destino. `app.py` la abre en ventana
    propia (Edge/Chrome `--app`). El acceso directo del escritorio lanza `pythonw app.py` (sin consola;
    salida en `cache/chronify.log`). La página hace `GET /api/ping` cada 5 s y el servidor se apaga solo
    tras 150 s sin pings (margen por el throttling de ventanas minimizadas; 10 min de gracia durante el
@@ -46,16 +52,26 @@ desde la v1.5.0 **sirve para cualquiera**: sin configurar nada ordena cualquier 
 ## Modelo de listas (`rules.json`)
 
 `rules.json` es **personal** (gitignored, en `config.DATOS`): `config.rules()` lo crea la primera vez desde
-`reglas.defecto.json` (sin listas: `mix` "", sin épocas/géneros, `solo_lectura` Liked_Songs, `ignorar` Saved_Albums) y
-completa siempre las claves que falten. Se edita en **Ajustes → Tus listas** (`/api/reglas`, `server.guardar_listas`:
-valida, conserva el orden y no toca excepciones ni `generos_spotify`). Papeles (nombres generales en la UI): normal, general = une otras (`mix`), parte de la general (`idiomas`; una puede
-ir sin género obligatorio = `friki`), época con años (`decadas`), género o estilo, ignorar; casilla "no reordenar".
-**Liked** (`solo_lectura`, nunca se modifica: Spotify no deja reordenarla) tiene su propio selector: solo lectura,
-ignorar o `liked_ordenar` → `ordenar()` la marca `en_lista_nueva` y `/api/spotify/crear_ordenada` crea/actualiza la
-lista privada "Canciones que te gustan · por fecha" (`spotify.crear_o_rellenar`, id en `cache/listas_creadas.json`). Todo opcional:
-`analisis.comprobar` solo hace las comprobaciones de lo configurado; sin Mix, las de canciones usan todas las listas
-propias; Estadísticas usa Mix o la lista propia más grande. Las claves internas (`idiomas`, `friki`) se mantienen por
-compatibilidad. La configuración del dueño del repo está en `CLAUDE.local.md` (no se sube).
+`reglas.defecto.json` (sin listas: `mix` "", sin épocas/géneros, `solo_lectura` Liked_Songs, `ignorar` Saved_Albums,
+`copia_ordenada` []) y completa siempre las claves que falten. Se edita en **Ajustes → Tus listas** (`/api/reglas`,
+`server.guardar_listas`: valida, conserva el orden y no toca excepciones ni `generos_spotify`). Una fila por lista con
+dos selectores:
+- **Qué es** (nombres generales en la UI; claves internas de siempre): normal, general = reúne otras (`mix`), parte de
+  la general (`idiomas`; una con la casilla «sin exigir género ni época» = `friki`), época con años (`decadas`), género o
+  estilo (`generos`), ignorar (`ignorar`, no se lee).
+- **Ordenar**: en su sitio, no (`no_reordenar`; o `solo_lectura` si ya lo era) o en una copia nueva (`copia_ordenada`:
+  `ordenar()` la marca `en_lista_nueva` y `/api/spotify/crear_ordenada` crea/actualiza la lista privada "<lista> · por
+  fecha" con `spotify.crear_o_rellenar`, id en `cache/listas_creadas.json`; nunca se mueve en su sitio).
+**Canciones que te gustan (Liked_Songs) es una lista más** (`config.LIKED`): puede tener cualquier papel; la única
+excepción técnica es que Spotify no deja reordenarla, así que su «Ordenar» solo ofrece «No (solo lectura)» o «En una copia»
+(`reglas_listas` → `en_su_sitio: false`). Nada del código la excluye por ser Liked: `propias()`, `comprobar` sin Mix, las
+fuentes por defecto de Crear, la lista por defecto y el selector de Estadísticas usan todas las listas propias leídas.
+**Compatibilidad**: `liked_ordenar` (antes de la 1.6.0) se lee como `copia_ordenada` = [Liked_Songs] (`config.copia_ordenada`,
+sin reescribir el archivo) y `guardar_listas` sigue escribiendo `liked_ordenar` para los dispositivos sin actualizar.
+Todo opcional: `analisis.comprobar` solo hace las comprobaciones de lo configurado; sin Mix, las de canciones usan
+todas las listas propias; Estadísticas usa Mix o la lista propia más grande. A una lista de solo lectura no se le
+añaden canciones («añadir a…», «mover a…» lo rechazan). Tests `TestLikedUnaListaMas`. La configuración del dueño del
+repo está en `CLAUDE.local.md` (no se sube).
 
 - Excepciones por id en `rules.json > excepciones` (se añaden desde la web con el botón "excepción").
 
@@ -89,7 +105,7 @@ Una pista por línea (diffs legibles). Campos: `fecha`, `fuente` (`spotify` | `o
 - **Sugerencias**: sin género → listas donde tienes otras canciones de sus artistas; si no hay, palabras de
   `rules.json > generos_spotify` sobre los géneros de Spotify. Sin época → por su fecha. Botón "añadir a …"
   (solo fuente API) la añade en su sitio cronológico.
-- Ordenar avisa de canciones con fecha de Spotify sin verificar (`sin_verificar`) y no las coloca salvo "ordenar igualmente".
+- Ordenar avisa de canciones con fecha de Spotify sin verificar (Fechas por revisar → Nuevas) (`sin_verificar`) y no las coloca salvo "ordenar igualmente".
 - **Versión buena** (avisos de versión dudosa y no disponibles, botón "Buscar la versión buena" →
   `/api/spotify/buscar_copias`, `server._buscar_copias`): sin API, `musicbrainz.original(pista, fecha=fecha real)` = disco
   original de estudio (grabación con `firstreleasedate` ≤ año real + 1, la publicada antes; su primer disco no directo ni
@@ -113,7 +129,7 @@ Una pista por línea (diffs legibles). Campos: `fecha`, `fuente` (`spotify` | `o
 
 ## Crear lista (`core/crear.py`, `web/js/crear.js`)
 
-Pestaña nueva: canciones de las listas elegidas (`fuentes`; por defecto las propias sin Liked; nunca ajenas) filtradas por
+Pestaña Crear: canciones de las listas elegidas (`fuentes`; por defecto todas las propias, también Liked; nunca ajenas) filtradas por
 géneros y/o años → sin duplicados (`sin_copias`: mismo id, ISRC o `clave_cancion`; queda la más popular) y por fecha real.
 Géneros = los de Spotify del zip de Exportify, agrupados en `FAMILIAS` con regex genéricas (sin tildes; un género puede
 caer en varias); en la UI solo salen familias/subgéneros que tiene quien usa la app (nada personal por defecto). Lo marcado
@@ -138,7 +154,41 @@ a mano en `artistas.json` (personal, no se versiona). "Lo más de nicho" usa los
 Spotify es por copia de la canción y no vale (una reedición de un éxito sale con 0–5; eso se avisa como
 "copia poco escuchada" en Comprobaciones). La UI: cifras en una fila, tarjetas de media anchura siempre por
 parejas y curiosidades en filas completas de 4 (el usuario quiere todo simétrico, sin huecos). **Tu año** (`tu_anio`): por año de añadido (listas de idioma): canciones, artistas/países nuevos (primera vez que
-aparecen), mes a mes, décadas, géneros, primera/última. **Fotos mensuales** de Mix en `cache/fotos/AAAA-MM.json`
+aparecen), mes a mes, décadas, géneros, primera/última; para las imágenes, cada artista lleva `pista` (su canción más
+conocida del año), igual cada década, más `canciones_top` (5 más conocidas) y `discos` (6, nombre + primer artista).
+Cada pantalla de la historia tiene un elemento visual (anillo de días, columnas con portada, burbujas de géneros, mapa de
+`MUNDO` con los países nuevos, icono SVG del perfil) y fondo = portada difuminada (`fondoDe`: la primera que ya tenga imagen). La historia a pantalla
+completa (`verHistoria` en estadisticas.js) usa **imágenes reales sin cuenta** (`core/imagenes.py`, `POST /api/imagenes`
+{pistas, artistas:[[nombre, pista]]}): oEmbed público de Spotify (`open.spotify.com/oembed?url=…/track|artist/<id>` →
+`thumbnail_url`, pasada a i.scdn.co en 640 px) y, como Exportify no trae `Artist URI`, el id del artista sale de la página
+`open.spotify.com/embed/track/<id>` (sin CORS: en la web no hay fotos de artistas, solo portadas; el oEmbed sí permite
+CORS). Solo se mandan ids, UA genérico, ≤ 4/s y como mucho 6 peticiones por llamada (la página repite hasta
+`pendientes: 0` con `pedirPoco`; con `error` espera 4/8/12 s y reintenta, y si sigue no lo da por hecho: se vuelve a pedir
+al abrir otra vez). Caché plana `cache/imagenes_spotify.json` (`t:<id>`, `n:<artista>` → id, `a:<id>`; `NO_HAY` "-" = 404/400,
+no se vuelve a pedir; un "" de las pruebas de la 1.6.0 **no cuenta** y se vuelve a pedir; fallos de red/429/5xx/respuesta
+cortada no se apuntan; respuesta rara (no JSON, la página embed sin el artista) → `f:<clave>` = hora y se reintenta pasadas
+`REINTENTO` = 6 h). En `sincro.CACHES` con `imagenes.fusionar`: un dato real gana a "-"/"" (antes ganaba lo propio, y un
+"" del móvil tapaba la foto del PC). En la página, una `<img>` que falla se reintenta 3 veces (3/6/9 s; `dataset.fallos`)
+y la foto del «Artista del mes» se pide con `cada_mes[].pista_artista`. Diagnóstico 14-dic (móvil por adb forward): el
+servidor del móvil (Chaquopy) saca portadas, fotos y fragmentos sin errores; su caché no tenía ningún "" → lo que fallaba
+era la página (sin reintentos). Las `<img>` van con
+`crossOrigin=anonymous` (COEP de la web y el canvas del cartel «Guardar imagen», 1080×1350: compartir en táctil,
+descarga en el PC). Tests `TestImagenes`.
+**Música en la historia** (`core/previews.py`, `POST /api/previews` {canciones:[[artista, título]]}): fragmentos de 30 s
+de la búsqueda pública de iTunes (`itunes.apple.com/search?term=&entity=song&limit=10`, sin cuenta, CORS: también en la
+web por el XHR de Pyodide); Spotify ya no da `preview_url` y el oEmbed no trae audio. `elegir`: título sin versión
+(«- Remastered…», paréntesis) y artista (igual o contenido como palabras: «The Weeknd & ROSALÍA») normalizados; prefiere
+la misma versión y si no la normal. ≤ 1/s, 3 por llamada; caché `cache/previews.json` (`clave` normalizada → url o ""
+= no la tiene; fallos de red no se apuntan), en `sincro.CACHES` (`previews.fusionar`: url gana a ""). `tu_anio` da
+`musica` = {id: [primer artista, título]} de las canciones que pueden sonar; cada pantalla de `verHistoria` lleva `m`
+(id): portada → 2.ª más conocida, artista → su `pista`, canción del año, disco top, mes, década, viaje, cartel = canción
+del año… Solo se piden las de las pantallas (al abrir). Un solo `<audio>` (`crossOrigin` por el COEP de la web) que se
+«desbloquea» en el toque que abre la historia con un WAV vacío (`SILENCIO`, **sin loop**: con loop se repite sin fin);
+fundido de entrada/salida (`fundir`, volumen 0,45; en iOS el volumen no se puede cambiar), si la pantalla no tiene
+fragmento sigue la de antes; pausa al mantener pulsado (>250 ms), al cerrar, con `visibilitychange` y con
+`musicaEnFondo()` que llama `MainActivity.onPause/onResume`; botón 🔊/🔇 (`.h-sonido`, `localStorage
+chronify_historia_sonido`). Android: `mediaPlaybackRequiresUserGesture = false` (cambia de canción sin toque). Tests
+`TestPreviews`. **Fotos mensuales** de Mix en `cache/fotos/AAAA-MM.json`
 (se guardan al abrir Estadísticas de Mix; tabla de evolución desde el 2.º mes). La API ya no da géneros ni audio: al leer por API se completan con el último zip de Exportify.
 **Discos** (`core/discos.py`, `out["discos"]`): Exportify no trae id ni total de canciones del disco → se agrupa por nombre
 del disco + primer artista (sin tildes/mayúsculas/signos); mismo nombre y fecha con ≥3 artistas = recopilatorio de varios
@@ -147,6 +197,42 @@ en MusicBrainz" (`/api/discos`, estado `DISC`, 2 peticiones por disco: búsqueda
 edición normal = nº de canciones más repetido; "(Deluxe…)" = la de ese nombre o la más larga; sin DVD/vídeo) →
 `cache/musicbrainz.json` con clave `disco1|artista|disco` ("" = no encontrado), así viaja en la sincronización. Sin MusicBrainz, un disco que se llama como una de tus 1–2 canciones cuenta como single. Porcentajes,
 completos, más largos/cortos solo con total conocido (rankings de duración/canciones: solo `Album`, sin singles/EP/varios).
+
+## Tus escuchas (`core/escuchas.py`, `web/js/escuchas.js`)
+
+Historial de escuchas de los datos que Spotify da gratis (Cuenta → Privacidad → Descargar tus datos). Llegan **tres
+paquetes** en zips separados (a veces todos `my_spotify_data.zip`, a veces «(1)», «(2)»…): se distinguen **por sus
+carpetas**, nunca por el nombre (`examinar`/`_paquetes`): `Spotify Extended Streaming History/Streaming_History_Audio_*.json`
+(o el viejo `endsong_N.json`; `Streaming_History_Video_*` se ignora), `Spotify Account Data/` y `Spotify Technical Log
+Information/` (**no se abre nada**: «información técnica: no se usa»). Se aceptan también JSON sueltos y la carpeta
+descomprimida. Del paquete de la cuenta **solo se abren** (`tipo_archivo`, `CUENTA`): `StreamingHistory_music|podcast_N.json`
+(último año, `endTime`/`artistName`/`trackName`/`msPlayed`: modo reducido, sin ids, saltos ni plataformas),
+`YourLibrary.json` (canciones con id, discos y artistas guardados), `Marquee.json` (segmento por artista) y
+`SearchQueries.json` (solo el texto, contado). **Nunca** Userdata, Identity, Payments, Inferences, Follow…
+`Playlist1.json` no se usa (no trae fechas de salida ni géneros; podría servir de respaldo sin Exportify: pendiente).
+- **Qué se guarda** (`_anadir`): hora UTC, ms, canción (id `t:`, o `n:artista|título` sin id; episodios `e:`, audiolibros
+  `b:`), artista, disco, motivo de inicio/fin, saltada, aleatorio, sin conexión, plataforma genérica (`plataforma()`:
+  móvil/pc/web/otro) y país. **Se descartan** IP, user agent, incógnito, `offline_timestamp` y el modelo del dispositivo.
+  El zip original no se guarda nunca (lleva IPs). `cache/escuchas.json.gz`: tablas de textos + columnas (hora como
+  diferencia con la anterior) con gzip (`a_dict`/`de_dict`, `FORMATO`); `extra` = biblioteca/marquee/busquedas con `t`.
+- Fusión (`Historial.unir`): sin duplicar por (hora, canción); lo reducido que solapa con el ampliado se descarta
+  (`_quitar_reducidas`) y las filas sin id pasan a la canción con id del mismo artista + título (`_canonizar`); `extra`:
+  gana el paquete más reciente (fecha del archivo en el zip).
+- Entradas: `POST /api/importar` (el servidor mira el contenido con `es_historial`; varios archivos a la vez desde la
+  página, un aviso por archivo con lo importado de cada paquete) y en el PC `detectar()` en cada `recargar()` (carpetas
+  de Exportify hasta 2 niveles; cada archivo una vez por tamaño+fecha en `cache/escuchas_fuentes.json`; no en Android/web).
+- Sincronización: `sincro.datos()["escuchas"]` = `{huella, z}` (gzip en base64); `recibir` fusiona. Para no mandarlo si
+  el otro ya tiene lo mismo, se pasa la huella propia (`GET /api/sincro/datos?escuchas=`, cabecera `escuchas` en la op
+  `datos` del Wi-Fi) y `aligerar()` quita `z`. La copia de seguridad lo lleva por estar en `cache/`.
+- Estadísticas (`GET /api/escuchas?anio=`, `calcular`): reproducción = ≥ 30 s (`MIN_REPRODUCCION`); solo música (podcasts y
+  audiolibros, cifra aparte); hora local del dispositivo. Horas por año/mes, mapa día×hora, rankings por reproducciones o
+  tiempo, racha, descubrimientos (primera escucha de cada artista en todo el historial), saltos (`skipped`, o `fwdbtn` < 30 s
+  si no hay dato), repetida en un día, plataformas, países, cruce con `propias()` + biblioteca (por id o `clave_cancion`),
+  biblioteca, Marquee y búsquedas. `estadisticas.calcular` añade `anios[año]["escuchas"]` (`por_anios`: horas, minutos,
+  reproducciones, `top_cancion`, `top_artista`, tops de 5…) para el resumen del año. La sección solo sale si hay datos
+  (`#stEscuchas`, debajo de las estadísticas de la lista; `cargarStats` llama a `cargarEscuchas`). Tests
+  `tests/test_escuchas.py` con paquetes inventados de `tests/escuchas_ejemplo.py` (`python -m tests.escuchas_ejemplo
+  salida/my_spotify_data.zip` crea los tres).
 
 ## Comandos
 
@@ -170,6 +256,9 @@ core/artistas.py       país/tipo/género/nacimiento de artistas (MusicBrainz + 
 core/estadisticas.py   pestaña Estadísticas (todo local, sin red)
 core/discos.py         discos de Estadísticas: agrupar, totales de MusicBrainz (caché) y rankings
 core/historial.py      historial de cambios en cache/historial.jsonl (deshacer fechas y países)
+core/imagenes.py       portadas/fotos del resumen del año (oEmbed de Spotify)
+core/previews.py       fragmentos de 30 s del resumen del año (búsqueda de iTunes)
+core/escuchas.py       historial de escuchas y datos de la cuenta de Spotify (Descargar tus datos) → Tus escuchas
 web/mundo.json         mapa del mundo ya proyectado (tools/generar_mapa.py, Natural Earth, dominio público)
 web/server.py          servidor stdlib, API JSON (/api/estado, /api/txt, /api/fechas, /api/fecha, /api/mb, …)
 web/index.html         UI: solo el HTML (sin frameworks); estilos en web/estilos.css
@@ -247,10 +336,23 @@ data/ cache/ salida/   locales, ignorados por git
   (`window.ChronifyAndroid.mantenerPantalla`) mientras haya una tarea larga: con la pantalla apagada se pausa.
 - Interfaz móvil: `@media (max-width:700px)` en web/estilos.css; gráficas a escala estrecha (`MOVIL()`), mapa con pellizco.
   En Android no hay txt (la app de Spotify del móvil no deja seleccionar todo y pegar): se ordena por la API.
-  Android 15 dibuja bajo las barras del sistema: `MainActivity` deja el hueco con los insets. Icono adaptativo
+  Android 15 dibuja bajo las barras del sistema: `MainActivity` deja el hueco con los insets. `ChronifyAndroid.multicast()`
+  (MulticastLock) para el descubrimiento del Wi-Fi. Icono adaptativo
   negro (`tools/generar_icono_android.py`).
 
-## Sincronizar PC ↔ móvil (`core/sincro.py`)
+## Sincronizar (Ajustes → Sincronizar)
+
+Un solo recuadro (v1.6.0, `pintarModoSinc` en app.js): «¿Con qué?» → 📱 Móvil por cable / 📶 Otro dispositivo por Wi-Fi /
+💾 Con una copia (archivo) (se recuerda en `localStorage chronify_sinc_modo`) y solo los pasos de este dispositivo
+(clases `.soloPc` / `.soloAndroid` / `.soloWeb` según `body.android|web`). Cable: botón solo en el PC; en Android una
+línea. Wi-Fi en el PC: conectar arriba (código; dirección solo si no se encuentra) y plegado «que este PC reciba» con
+el aviso del cortafuegos; en el móvil: «Recibir conexión (2 min)» arriba y «Conectar a otro ▸» plegado (el mismo
+formulario `#wfForm` se mueve de sitio). Web/iPhone: solo copia (hacer en uno, restaurar en otro: SUSTITUYE). Resultado
+igual para cable y Wi-Fi (`pintarResultado`: «✓ Sincronizado · Recibido: … · Enviado: …») y botón «Instalar versión x.y.z»
+si llega un APK. Vocabulario común con UniSync: «Sincronizar», «Recibir conexión (2 min)», «Conectar a otro»,
+«Cancelar», «ⓘ Cómo funciona», «Avanzado», «Acerca de».
+
+### Por cable (`core/sincro.py`)
 
 **Por USB (adb), nunca por internet**: el usuario no quiere sus datos en GitHub. Botón en Ajustes del PC:
 `adb forward tcp:8781 tcp:8766`, abre la app del móvil si hace falta, `GET /api/sincro/datos` del móvil → `recibir()`
@@ -259,7 +361,7 @@ aquí → `POST /api/sincro/datos` al móvil (que fusiona igual) y, si el zip de
 artistas.json, cachés de MusicBrainz/ListenBrainz y el **cupo de Spotify** (unión de escrituras: el límite es por app).
 adb: `ADB` en .env, PATH o `%LOCALAPPDATA%/Android/Sdk/platform-tools`.
 
-## Sincronizar por Wi-Fi (`core/wifi.py`, `core/cifrado.py`)
+### Por Wi-Fi (`core/wifi.py`, `core/cifrado.py`)
 
 Lo mismo que por USB (`sincro.datos/recibir`, zip más nuevo en cualquier sentido, APK al móvil si el otro tiene versión
 más nueva: se guarda en `files/datos/Chronify.apk` y se instala con el botón → `/android/instalar`). Uno **espera**
@@ -269,6 +371,19 @@ solo con stdlib: PBKDF2-SHA256 (200 000) del código + sal → claves; mensajes 
 etiqueta BLAKE2b (encrypt-then-MAC, dirección c/s); cabecera con `id` creciente y hora contra repeticiones. Mejor que
 espere el móvil (en Windows, esperar en el PC hace saltar el cortafuegos). La web no puede. `wifi.GANCHOS` = LOCK y
 `recargar` del servidor. Tests `TestWifi` (sincronización real por la red entre dos lados en el mismo proceso).
+
+**Descubrimiento** (v1.6.0): `conectar("", código)` llama a `descubrir()`: pregunta por difusión UDP (`PREGUNTA`
+"CHRONIFY?1" a 255.255.255.255 y a la difusión /24 de cada IP local, cada 0,5 s durante `DESCUBRIR_SEG`) al puerto
+`PUERTO_DESCUBRIR` = 48766 (propio de Chronify; UniSync usa otro) y el que recibe (`_contestar`, hilo mientras espera)
+responde **solo a quien pregunta** con `ANUNCIO` + JSON {app, version, puerto, nombre "PC"/"Android"}: nunca el código ni
+datos personales. Pregunta → respuesta (y no anuncios que el otro escucha) porque Windows deja pasar la respuesta a una
+difusión propia sin abrir el cortafuegos; escuchar en un puerto fijo lo haría saltar en el PC que conecta. Con varios,
+prueba cada uno hasta que acepte el código. Sin respuesta → `SinDescubrir` → `ESTADO.pedir_direccion` y la página
+enseña el campo de dirección (rellenado con la última, `localStorage chronify_wifi_dir`; al sincronizar se guarda la
+dirección encontrada). El código se acepta con o sin guion y en minúsculas (`cifrado.normalizar`). Android: mientras
+recibe, la página llama a `ChronifyAndroid.multicast(true)` → `MainActivity` toma un `WifiManager.MulticastLock`
+(permiso `CHANGE_WIFI_MULTICAST_STATE`) para no perder la pregunta por difusión; se suelta al acabar. Tests
+`TestDescubrir` (todo por 127.0.0.1).
 
 ## Copia de seguridad (`core/copia.py`)
 
@@ -315,10 +430,20 @@ dispositivo con Chronify (puede haber un emulador conectado).
 
 ## Guía de inicio
 
-Ventana de 4 pasos (`#guia` en index.html, lógica al final de `app.js`, estilos `.guia`/`.gpaso` como en UniSync): sale
-la primera vez en cada dispositivo (`localStorage chronify_guia`), con idioma en el primer paso (al cambiarlo se recarga y
-sigue abierta: `sessionStorage chronify_guia_abierta`); **Ver la guía de inicio** en Ajustes. Aparte, sin listas,
-Resumen enseña la caja `#bienvenida` con los pasos y botones directos.
+Ventana de 5 pasos (`#guia` en index.html, lógica al final de `app.js`, estilos `.guia`/`.gpaso` como en UniSync): esto
+es Chronify + idioma, carga tus listas (botón «Importar zip…»; Spotify opcional), ordena y revisa, crea y descubre,
+sincroniza tus dispositivos. Sale la primera vez en cada dispositivo (`localStorage chronify_guia`; al cambiar el
+idioma se recarga y sigue abierta: `sessionStorage chronify_guia_abierta`); **Ver la guía de inicio** en Ajustes →
+Acerca de (también «Ver novedades»). Es la única bienvenida: sin listas, Ordenar solo enseña el estado vacío con
+«Importar zip…».
+
+## Diseño (`web/estilos.css`, mismo sistema que UniSync)
+
+Variables `--radio`, `--radio-p`, `--hueco`, `--sombra`, `--toque` (44 px). Mismas cajas (`.box`, `.st`, `.card`,
+`.tarjeta`), títulos de parte `h2.titulo`, botones (`.pri` = la acción principal, **una por pantalla**; el resto
+secundario; `.mini` discreto) y chips. Estados vacíos con `vacio(texto, botón, acción)` (base.js): nunca una caja en
+blanco. Móvil (≤700 px): zonas táctiles de 44 px, filas de chips desplazables a lo ancho, Tus listas como fichas,
+nada más ancho que 360 px.
 
 ## Novedades tras actualizar
 

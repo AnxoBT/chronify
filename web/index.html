@@ -14,13 +14,9 @@
 <header><div class="wrap">
   <div class="logo"><img src="/logo.svg?v=6" alt="">Chronify</div>
   <nav id="nav">
-    <button data-s="resumen" class="on">Resumen</button>
-    <button data-s="comprobar">Comprobaciones</button>
-    <button data-s="ordenar">Ordenar</button>
-    <button data-s="crear">Crear lista</button>
-    <button data-s="fechas">Fechas<span id="mbInd"></span></button>
+    <button data-s="ordenar" class="on">Ordenar</button>
+    <button data-s="crear">Crear</button>
     <button data-s="stats">Estadísticas</button>
-    <button data-s="historial">Historial</button>
     <button data-s="ajustes">Ajustes</button>
   </nav>
   <div class="hstat" id="hstat"></div>
@@ -29,49 +25,58 @@
 <main class="wrap">
   <div class="box" id="upd" style="display:none;border-color:var(--acc)"></div>
   <div class="box banner" id="pend" style="display:none"></div>
-  <section id="resumen" class="on">
-    <div class="box bienvenida" id="bienvenida" style="display:none">
-      <h3 style="margin:0 0 6px">Bienvenido a Chronify</h3>
-      <div class="muted small" style="margin-bottom:12px">Ordena tus listas de Spotify por la fecha real de cada canción.
-        Tres pasos para empezar:</div>
-      <ol class="pasos">
-        <li><b>Carga tus listas.</b> Exporta tus listas con <a href="https://exportify.app" target="_blank" rel="noopener">Exportify</a>
-          (gratis: <i>Export All</i>) y pulsa <button class="mini pri" id="bvImportar">Importar zip…</button></li>
-        <li><b>¿Tienes Premium?</b> Conecta tu cuenta de Spotify para leer y ordenar directamente en Spotify.
-          <button class="mini" id="bvSpotify">Conectar Spotify</button></li>
-        <li><b>Opcional:</b> dile a Chronify qué es cada lista para que compruebe que cuadran entre sí.
-          <button class="mini" id="bvListas">Tus listas</button></li>
-      </ol>
-      <div class="row" style="margin-top:8px"><span class="muted small">Idioma / Language</span>
-        <select class="selIdioma" data-sin-traducir><option value="es">Español</option><option value="en">English</option></select></div>
-    </div>
+  <!-- Ordenar: tus listas (leer, cifras), lo que no cuadra, ordenar cada lista y fechas por revisar -->
+  <section id="ordenar" class="on">
     <div class="box">
       <div class="row"><b>Leer listas de:</b>
         <button class="pri" id="recargar">Zip de Exportify</button>
-        <button id="importar" title="Elegir el zip de Exportify (o un CSV) desde cualquier carpeta">Importar zip…</button>
-        <input type="file" id="importarArchivo" accept=".zip,.csv" style="display:none">
+        <button id="importar" title="Elegir el zip de Exportify (o un CSV) o los datos que te da Spotify (Descargar tus datos) desde cualquier carpeta">Importar zip…</button>
+        <input type="file" id="importarArchivo" accept=".zip,.csv,.json" multiple style="display:none">
         <span id="leerSp"></span></div>
-      <div class="muted small" style="margin-top:8px">Zip: descarga las listas con <a href="https://exportify.app" target="_blank" rel="noopener">Exportify</a>
-        (Export All → zip). En el PC se coge solo de Descargas; si no, elígelo con <i>Importar zip</i>. Funciona siempre, sin Premium. Spotify: lee directamente de tu cuenta (necesita Premium; se configura en Ajustes).
-        Leer nunca cambia nada en Spotify.</div>
+      <div class="muted small" style="margin-top:8px">Descarga tus listas con <a href="https://exportify.app" target="_blank" rel="noopener">Exportify</a>
+        (Export All → zip) o léelas de Spotify si tienes Premium. Leer nunca cambia nada en Spotify.</div>
       <div id="spLog"></div>
     </div>
+    <div id="sinListas" style="display:none"></div>
     <div class="cards" id="cards"></div>
-    <div class="box tabla-ancha"><table><thead><tr><th>Lista</th><th>Canciones</th><th>Archivo</th><th>Descargado</th></tr></thead><tbody id="tlistas"></tbody></table></div>
-    <p class="muted small" id="carpetas"></p>
-  </section>
+    <div id="conListas">
+    <details class="box plegable">
+      <summary>Listas leídas</summary>
+      <div class="tabla-ancha"><table><thead><tr><th>Lista</th><th>Canciones</th><th>Archivo</th><th>Descargado</th></tr></thead><tbody id="tlistas"></tbody></table></div>
+      <p class="muted small" id="carpetas"></p>
+    </details>
 
-  <section id="comprobar"><div id="avisos"></div></section>
+    <h2 class="titulo">Lo que no cuadra</h2>
+    <div class="muted small" id="cuadraAyuda">Repetidas, directos, remixes, fechas por revisar y, si se lo has dicho en
+      <a href="#" class="irTusListas">Ajustes → Tus listas</a>, si tus listas cuadran entre sí.</div>
+    <div id="avisos"></div>
 
-  <section id="ordenar">
+    <h2 class="titulo">Ordenar cada lista</h2>
     <div class="box" id="ordTodas"></div>
     <div class="box row">
-      <button class="pri" id="guardarTxt">Guardar todos los txt en salida/</button>
-      <span class="muted small">Copia el txt, en Spotify selecciona todo en la lista (Ctrl+A), bórralo y pega (Ctrl+V).
-        Las listas marcadas como "no reordenar" (Ajustes → Tus listas) no se tocan, para no perder el orden en que añades.</span>
+      <button id="guardarTxt">Guardar todos los txt en salida/</button>
+      <span class="muted small">Copia el txt y pégalo en Spotify sobre la lista (Ctrl+A, borrar, Ctrl+V).</span>
     </div>
     <div class="box" id="spLogOrd" style="display:none"></div>
-    <div class="box"><table><thead><tr><th>Lista</th><th>Estado</th><th></th></tr></thead><tbody id="tordenar"></tbody></table></div>
+    <div class="listasOrden" id="tordenar"></div>
+
+    <details class="box plegable" id="fechasBox">
+      <summary>Fechas por revisar <span id="mbInd"></span></summary>
+      <div class="row" style="margin-top:10px">
+        <select id="filtro"><option value="aprox">Aproximadas / sin verificar</option><option value="nuevas">Nuevas (no están en fechas.json)</option><option value="todas">Todas</option></select>
+        <button id="mbBuscar">Buscar en MusicBrainz las mostradas</button>
+        <button id="mbCancelar" disabled>Cancelar</button>
+        <span class="muted small" id="mbProg"></span>
+      </div>
+      <div id="mbBarra" style="display:none;margin-top:10px">
+        <div class="row"><b id="mbTitulo">Buscando en MusicBrainz…</b><span class="muted small" id="mbQueda"></span></div>
+        <div class="barra"><div id="mbRelleno"></div></div>
+        <div class="muted small" id="mbActual"></div>
+      </div>
+      <div id="mbRes" style="display:none;margin-top:10px"></div>
+      <div class="tabla-ancha"><table><thead><tr><th>Canción</th><th>Fecha</th><th>Fuente</th><th>Spotify</th><th></th></tr></thead><tbody id="tfechas"></tbody></table></div>
+    </details>
+    </div>
   </section>
 
   <section id="crear">
@@ -84,22 +89,6 @@
     <div class="box" id="crearGuardadas" style="display:none"></div>
   </section>
 
-  <section id="fechas">
-    <div class="box row">
-      <select id="filtro"><option value="aprox">Aproximadas / sin verificar</option><option value="nuevas">Nuevas (no están en fechas.json)</option><option value="todas">Todas</option></select>
-      <button id="mbBuscar">Buscar en MusicBrainz las mostradas</button>
-      <button id="mbCancelar" disabled>Cancelar</button>
-      <span class="muted small" id="mbProg"></span>
-    </div>
-    <div class="box" id="mbBarra" style="display:none">
-      <div class="row"><b id="mbTitulo">Buscando en MusicBrainz…</b><span class="muted small" id="mbQueda"></span></div>
-      <div class="barra"><div id="mbRelleno"></div></div>
-      <div class="muted small" id="mbActual"></div>
-    </div>
-    <div class="box" id="mbRes" style="display:none"></div>
-    <div class="box"><table><thead><tr><th>Canción</th><th>Fecha</th><th>Fuente</th><th>Spotify</th><th></th></tr></thead><tbody id="tfechas"></tbody></table></div>
-  </section>
-
   <section id="stats">
     <div class="box row">
       <b>Lista:</b> <select id="stLista"></select>
@@ -107,12 +96,7 @@
       <span id="stDisc" class="small"></span>
     </div>
     <div id="stCuerpo"><div class="muted">Calculando…</div></div>
-  </section>
-
-  <section id="historial">
-    <div class="box"><div class="muted small">Cambios de fechas, países de artistas, excepciones y acciones en Spotify (lo más reciente arriba).
-      Los cambios de fecha y de país se pueden deshacer.</div></div>
-    <div class="box"><table><thead><tr><th>Cuándo</th><th>Qué</th><th></th></tr></thead><tbody id="thist"></tbody></table></div>
+    <div id="stEscuchas"></div>
   </section>
 
   <section id="ajustes">
@@ -120,26 +104,108 @@
       <h3 style="margin:0 0 10px">Idioma / Language</h3>
       <div class="row"><select class="selIdioma" data-sin-traducir><option value="es">Español</option><option value="en">English</option></select>
         <span class="muted small">Por defecto, el del sistema.</span></div>
-      <div style="margin-top:12px"><button id="verGuia">Ver la guía de inicio</button></div>
     </div>
-    <div class="box" id="tusListas">
-      <h3 style="margin:0 0 10px">Tus listas</h3>
-      <div class="muted small ayuda" style="margin-bottom:10px">Opcional. Sin configurar nada, Chronify ordena cualquier lista
-        por la fecha real de sus canciones. Si le dices qué es cada lista, además comprueba que cuadran entre sí. Por ejemplo:
-        una lista <b>general</b> con todo, que une otras (p. ej. <i>Rock</i> + <i>Pop</i>: avisa si falta algo); listas de
-        <b>época</b> con sus años (cada canción de la general en una sola, la que toca por su fecha); listas de
-        <b>género</b> (cada canción de la general en al menos una). Marca <b>no reordenar</b> en las que quieras conservar
-        en el orden en que añades. Las canciones que te gustan no se pueden reordenar en Spotify, pero sí copiarlas
-        ordenadas a una lista nueva.</div>
-      <div class="tabla-ancha"><table><thead><tr><th>Lista</th><th>Canciones</th><th>Qué es</th><th>Años</th>
-        <th title="Conserva el orden en que añades las canciones: Chronify nunca la reordena">No reordenar</th></tr></thead>
-        <tbody id="tlListas"></tbody></table></div>
-      <div class="row" style="margin-top:10px"><button class="pri" id="tlGuardar">Guardar</button>
+
+    <!-- Sincronizar: elige con qué y salen solo los pasos de este dispositivo (app.js, pintarSincronizar) -->
+    <div class="box" id="sincBox">
+      <h3 style="margin:0 0 4px">Sincronizar</h3>
+      <div class="muted small">Junta tus fechas, listas y ajustes entre tus dispositivos, sin pasar por internet.</div>
+      <div class="conque" id="sincModos">
+        <span class="muted small">¿Con qué?</span>
+        <div class="seg3">
+          <button data-modo="cable">📱 Móvil por cable</button>
+          <button data-modo="wifi">📶 Otro dispositivo por Wi-Fi</button>
+          <button data-modo="copia">💾 Con una copia (archivo)</button>
+        </div>
+      </div>
+      <div class="sincPanel" data-modo="cable">
+        <div class="soloPc">
+          <ol class="pasos">
+            <li>Conecta el móvil al PC por USB (con la depuración USB activada).</li>
+            <li>Pulsa <button class="pri" id="sincAhora">Sincronizar</button></li>
+          </ol>
+          <div class="small" id="sincEstado" style="margin-top:8px"></div>
+        </div>
+        <div class="soloAndroid">Conecta el móvil al PC y pulsa allí Sincronizar → Móvil por cable.</div>
+      </div>
+      <div class="sincPanel" data-modo="wifi">
+        <div id="wfRecibiendo"></div>
+        <div class="soloPc" id="wfPc">
+          <ol class="pasos">
+            <li>En el otro dispositivo abre Ajustes → Sincronizar → Recibir conexión.</li>
+            <li>Escribe aquí lo que te enseña: <div id="wfHuecoPc"></div></li>
+          </ol>
+          <details class="plegable" style="margin-top:10px">
+            <summary>Otro PC u otro caso: que este PC reciba</summary>
+            <div class="row" style="margin-top:8px"><button class="wfRecibir">Recibir conexión (2 min)</button></div>
+            <div class="muted small" style="margin-top:6px">Si Windows pregunta por el cortafuegos, acepta «Redes privadas».</div>
+          </details>
+        </div>
+        <div class="soloAndroid" id="wfMovil">
+          <button class="pri grande wfRecibir">Recibir conexión (2 min)</button>
+          <details class="plegable" style="margin-top:10px"><summary>Conectar a otro</summary><div id="wfHuecoMovil"></div></details>
+        </div>
+        <div id="wfForm">
+          <div class="row" style="margin-top:6px">
+            <input id="wfCodigo" placeholder="código" size="13" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <input id="wfDir" placeholder="dirección (192.168.1.20:8767)" size="22" autocomplete="off" style="display:none">
+            <button class="pri" id="wfConectar">Conectar a otro</button>
+          </div>
+          <div class="small" style="margin-top:6px"><a href="#" id="wfDirVer">escribir la dirección</a></div>
+        </div>
+        <div id="wfEstado" class="small" style="margin-top:8px"></div>
+      </div>
+      <div class="sincPanel" data-modo="copia">
+        <div class="soloWeb muted small" style="margin-bottom:8px">Desde el navegador solo se puede sincronizar con una copia:
+          haz una copia en un dispositivo y restáurala en el otro.</div>
+        <ol class="pasos">
+          <li>En el otro dispositivo: Ajustes → Copia de seguridad → Hacer copia (en el navegador, Descargar copia).</li>
+          <li>Pasa el archivo a este y pulsa <button class="sincRestaurar">Restaurar copia…</button></li>
+        </ol>
+        <div class="aviso small" style="margin-top:8px">Ojo: restaurar no junta, SUSTITUYE los datos de aquí por los de la copia.</div>
+      </div>
+      <div id="sincRes"></div>
+      <details class="plegable como">
+        <summary>ⓘ Cómo funciona</summary>
+        <ul class="small muted">
+          <li>Se juntan las fechas, tus listas, excepciones, países de artistas, listas guardadas, historial y el límite
+            diario de Spotify de los dos; si cambias lo mismo en los dos, gana el cambio más reciente.</li>
+          <li>El zip de Exportify más nuevo pasa al otro, y la versión nueva de la app pasa al móvil.</li>
+          <li>Por cable va por USB (adb). Por Wi-Fi todo va cifrado con el código, que solo sirve una vez y durante 2
+            minutos (con 5 intentos fallidos se cierra); úsalo en tu Wi-Fi de casa, no en redes públicas.</li>
+          <li>El que recibe responde en tu red cuando el otro lo busca (sin el código ni datos tuyos). Si tu red no lo
+            deja, escribe la dirección que enseña.</li>
+        </ul>
+      </details>
+    </div>
+
+    <details class="box plegable" id="tusListas">
+      <summary>Tus listas <span class="muted small" id="tlResumen"></span></summary>
+      <div class="muted small" style="margin-top:6px">Opcional: dile a Chronify qué es cada lista y comprobará que cuadran. Sin esto, ordena igual cualquier lista.</div>
+      <details class="plegable como">
+        <summary>ⓘ Cómo funciona</summary>
+        <ul class="small muted">
+          <li><b>General</b>: la lista con todo. Avisa si le falta algo de sus partes o le sobra algo que no está en ninguna.</li>
+          <li><b>Parte de la general</b>: las listas que juntas forman la general (p. ej. <i>Español</i> + <i>Inglés</i>).
+            Marca «sin exigir género ni época» en una si sus canciones no tienen por qué estar en una lista de género o de época.</li>
+          <li><b>Época</b>: con sus años; cada canción de la general va en una sola, la que toca por su fecha real.</li>
+          <li><b>Género o estilo</b>: cada canción de la general en al menos una.</li>
+          <li><b>Ignorar</b>: no se lee (ni cuenta en nada).</li>
+          <li><b>Ordenar</b>: «en su sitio» la reordena en Spotify; «no» conserva el orden en que añades; «en una copia»
+            crea una lista nueva ordenada y deja la original igual. Canciones que te gustan es una lista más, pero Spotify
+            no deja reordenarla: solo se puede ordenar en una copia.</li>
+        </ul>
+      </details>
+      <div class="tlCab muted small"><span>Lista</span><span>Qué es</span><span>Ordenar</span></div>
+      <div id="tlListas"></div>
+      <a href="#" class="small" id="tlVerIgnoradas" hidden></a>
+      <div class="row" style="margin-top:10px"><button id="tlGuardar">Guardar</button>
         <span class="muted small" id="tlEstado"></span></div>
-    </div>
-    <div class="box">
-      <h3 style="margin:0 0 10px">Cuenta de Spotify (opcional, necesita Premium)</h3>
-      <div class="row"><span class="muted etq">Client ID</span>
+    </details>
+
+    <details class="box plegable" id="spBox">
+      <summary>Cuenta de Spotify <span class="muted small">(opcional, necesita Premium)</span> <span id="spResumen"></span></summary>
+      <div class="row" style="margin-top:10px"><span class="muted etq">Client ID</span>
         <input id="cid" size="40" autocomplete="off"><button id="cidGuardar">Guardar</button></div>
       <div class="row" style="margin-top:8px"><span class="muted etq">Redirect URI</span>
         <code id="redirect"></code><button class="mini" id="redirectCopiar">copiar</button></div>
@@ -151,74 +217,70 @@
       <div id="spLoginError" class="error small ayuda"></div>
       <div class="row" style="margin-top:12px"><span class="muted etq">Prueba</span>
         <button id="spProbar">Probar en lista desechable</button><span id="spPrueba"></span></div>
-      <div class="muted small ayuda">Crea una lista privada «Chronify prueba» con 4 canciones, las reordena, comprueba si se
-        conserva la fecha de añadido y la borra. No toca ninguna de tus listas.</div>
-    </div>
-    <div class="box">
-      <h3 style="margin:0 0 10px">Exportify</h3>
-      <div class="row"><span class="muted etq">Carpetas</span>
-        <input id="dataDir" size="70"><button id="dataGuardar">Guardar</button></div>
-      <div class="muted small ayuda">Dónde buscar el zip o los CSV (varias separadas por «;»). Vacío = Descargas y ./data.</div>
-    </div>
-    <div class="box">
-      <h3 style="margin:0 0 10px">Actualizaciones</h3>
-      <div class="row"><span class="muted etq">Versión</span><b id="verActual"></b><span id="verEstado"></span>
-        <button id="verBuscar">Buscar actualizaciones</button></div>
-      <div class="row" style="margin-top:10px"><span class="muted etq">Token GitHub</span>
-        <input id="ghToken" size="50" autocomplete="off" type="password"><button id="ghGuardar">Guardar</button></div>
-      <div class="muted small ayuda">Opcional: Chronify consulta las versiones nuevas en GitHub sin token. Si alguna vez
-        GitHub limita las consultas, pega aquí un token de solo lectura
-        (<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">crear token</a>,
-        sin permisos especiales).</div>
-    </div>
-    <div class="box">
-      <h3 style="margin:0 0 10px">Sincronizar PC ↔ móvil</h3>
-      <div class="row"><span class="muted etq">Estado</span><span id="sincEstado" class="small"></span>
-        <button id="sincAhora">Sincronizar con el móvil</button></div>
-      <div class="muted small ayuda" id="sincAyuda">Conecta el móvil al PC por USB (con la depuración USB activada) y pulsa el botón:
-        junta las fechas, reglas, excepciones, países de artistas y el límite diario de Spotify de los dos, y le pasa al móvil
-        el zip de Exportify más reciente. Va por el cable: tus datos no salen de tus dispositivos. Si cambias la misma canción
-        en los dos, gana el cambio más reciente.</div>
-    </div>
-    <div class="box" id="wifiBox">
-      <h3 style="margin:0 0 10px">Sincronizar por Wi-Fi</h3>
-      <div class="muted small ayuda" style="margin-bottom:10px">En casa y sin cable: igual que por USB, junta los datos de los
-        dos dispositivos (y pasa la versión nueva de la app al móvil). Uno espera y el otro se conecta con la dirección y el
-        código que enseña. Mejor que espere el móvil y conecte el PC.</div>
-      <div class="row"><button id="wfEsperar">Esperar conexión (2 min)</button></div>
-      <div id="wfEspera"></div>
-      <div class="row" style="margin-top:10px"><span class="muted etq">Conectar a</span>
-        <input id="wfDir" placeholder="192.168.1.20:8767" size="20" autocomplete="off">
-        <input id="wfCodigo" placeholder="código" size="13" autocomplete="off" autocapitalize="characters">
-        <button class="pri" id="wfConectar">Sincronizar</button></div>
-      <div id="wfEstado" class="small" style="margin-top:8px"></div>
-      <div class="muted small ayuda" style="margin-top:8px">Todo va cifrado con el código, que solo sirve una vez y durante esos
-        2 minutos; con 5 intentos fallidos se cierra. Úsalo en tu Wi-Fi de casa, no en redes públicas.</div>
-    </div>
+      <div class="muted small ayuda">Crea una lista privada «Chronify prueba», la reordena, comprueba que se conserva la
+        fecha de añadido y la borra. No toca tus listas.</div>
+    </details>
+
     <div class="box" id="copiaBox">
       <h3 style="margin:0 0 10px">Copia de seguridad</h3>
       <div class="row"><span class="muted etq">Última</span><span id="copiaEstado" class="small"></span>
         <button id="copiaAhora">Hacer copia ahora</button>
-        <button id="copiaRestaurar" title="Recuperar tus datos de una copia (de este u otro dispositivo)">Restaurar copia…</button>
+        <button id="copiaRestaurar" title="Sustituye tus datos de aquí por los de una copia (de este u otro dispositivo)">Restaurar copia… (sustituye)</button>
         <input type="file" id="copiaArchivo" accept=".zip" style="display:none"></div>
-      <div class="muted small ayuda">Guarda lo que no está en GitHub: .env, caché (sesión de Spotify, búsquedas de MusicBrainz,
-        historial), tus zips de Exportify y la clave con la que se firma el APK (sin ella el móvil no podría actualizarse
-        sin desinstalar). Se hace sola cada semana al abrir Chronify; se guardan las 5 últimas.
-        Tiene datos privados: no la subas a ningún sitio público.</div>
+      <div class="muted small ayuda" id="copiaAyuda">Se hace sola cada semana; se guardan las 5 últimas. Tiene datos privados: no la subas a ningún sitio público.</div>
+      <details class="plegable como">
+        <summary>ⓘ Cómo funciona</summary>
+        <div class="small muted">Guarda lo que no está en GitHub: .env, caché (sesión de Spotify, búsquedas de MusicBrainz,
+          historial), tus zips de Exportify y la clave con la que se firma el APK (sin ella el móvil no podría actualizarse
+          sin desinstalar). Restaurar sustituye esos datos por los de la copia; antes guarda los de ahora aparte.</div>
+      </details>
     </div>
+
+    <details class="box plegable" id="historialBox">
+      <summary>Historial</summary>
+      <div class="muted small" style="margin-top:8px">Cambios de fechas, países, excepciones y acciones en Spotify (lo más
+        reciente arriba). Los de fecha y país se pueden deshacer.</div>
+      <div class="tabla-ancha"><table><thead><tr><th>Cuándo</th><th>Qué</th><th></th></tr></thead><tbody id="thist"></tbody></table></div>
+    </details>
+
+    <details class="box plegable" id="avanzadoBox">
+      <summary>Avanzado</summary>
+      <div id="expBox" style="margin-top:10px">
+        <div class="row"><span class="muted etq">Carpetas de Exportify</span>
+          <input id="dataDir" size="60"><button id="dataGuardar">Guardar</button></div>
+        <div class="muted small ayuda">Dónde buscar el zip o los CSV (varias separadas por «;»). Vacío = Descargas y ./data.</div>
+      </div>
+      <div id="ghBox" style="margin-top:12px">
+        <div class="row"><span class="muted etq">Token GitHub</span>
+          <input id="ghToken" size="50" autocomplete="off" type="password"><button id="ghGuardar">Guardar</button></div>
+        <div class="muted small ayuda">Solo si GitHub limita las consultas de versiones nuevas: un token de solo lectura
+          (<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">crear token</a>, sin permisos especiales).</div>
+      </div>
+    </details>
+
+    <details class="box plegable" id="acercaBox">
+      <summary>Acerca de <span class="muted small" id="verResumen"></span></summary>
+      <div class="row" style="margin-top:10px"><span class="muted etq">Versión</span><b id="verActual"></b><span id="verEstado"></span>
+        <button id="verBuscar">Buscar actualizaciones</button></div>
+      <div class="row" style="margin-top:10px"><button id="verGuia">Ver la guía de inicio</button>
+        <button id="verNovedades">Ver novedades</button></div>
+    </details>
   </section>
 </main>
-<!-- guía de inicio: sale la primera vez en cada dispositivo (y desde Ajustes) -->
+<!-- guía de inicio: sale la primera vez en cada dispositivo (y desde Ajustes → Acerca de) -->
 <div class="guia" id="guia"><div class="gcaja">
   <div class="gpaso" data-i="0"><div class="gico">👋</div><h2>Esto es Chronify</h2>
     <p>Ordena tus listas de Spotify por la fecha real de cada canción (no la del remaster o el recopilatorio) y comprueba que tus listas cuadran entre sí.</p>
     <div class="seg2" data-sin-traducir><button data-idioma="es">Español</button><button data-idioma="en">English</button></div></div>
   <div class="gpaso" data-i="1"><div class="gico">📥</div><h2>Carga tus listas</h2>
-    <p>Con el zip de Exportify (gratis: Resumen → Importar zip) o, si tienes Premium, conectando tu cuenta en Ajustes: así se leen y se ordenan directamente en Spotify.</p></div>
+    <p>Exporta tus listas con Exportify (gratis: Export All) e impórtalas en Ordenar. Opcional: con Premium, conecta tu cuenta en Ajustes y se leen y ordenan directamente en Spotify.</p>
+    <button class="pri" id="gImportar">Importar zip…</button></div>
   <div class="gpaso" data-i="2"><div class="gico">📅</div><h2>Ordena y revisa</h2>
-    <p>En Ordenar ves cada lista por fecha real: aplícalo en Spotify o copia el txt. Comprobaciones avisa de repetidas, directos, remixes y fechas por revisar.</p></div>
-  <div class="gpaso" data-i="3"><div class="gico">📊</div><h2>Tu música en cifras</h2>
-    <p>Mapa del mundo de tus artistas, décadas, géneros, tu año… En el móvil, desliza a los lados para cambiar de pestaña. Opcional: en Ajustes → Tus listas dile qué es cada lista.</p></div>
+    <p>En Ordenar ves lo que no cuadra (repetidas, directos, remixes, fechas por revisar) y cada lista por fecha real: aplícalo en Spotify o copia el txt.</p></div>
+  <div class="gpaso" data-i="3"><div class="gico">📊</div><h2>Crea y descubre</h2>
+    <p>En Crear haces listas nuevas por géneros y años. En Estadísticas: el mapa de tus artistas, décadas, tu año… En el móvil, desliza a los lados para cambiar de pestaña.</p></div>
+  <div class="gpaso" data-i="4"><div class="gico">🔄</div><h2>Sincroniza tus dispositivos</h2>
+    <p>En Ajustes → Sincronizar juntas tus fechas y listas entre el PC y el móvil, por cable o por Wi-Fi. Opcional: en Ajustes → Tus listas dile qué es cada lista.</p></div>
   <div class="gpuntos" id="gPuntos"></div>
   <div class="gbotones"><button id="gAtras">Anterior</button><button class="pri" id="gSig">Siguiente</button></div>
   <a href="#" class="gsaltar" id="gSaltar">Saltar</a>
@@ -237,6 +299,7 @@
 <script src="/js/idioma.js"></script>
 <script src="/js/graficas.js"></script>
 <script src="/js/estadisticas.js"></script>
+<script src="/js/escuchas.js"></script>
 <script src="/js/app.js"></script>
 <script src="/js/crear.js"></script>
 <script src="/js/inicio.js"></script>

@@ -15,7 +15,8 @@ SALIDA = DATOS / "salida"
 FECHAS = DATOS / "fechas.json"
 RULES = DATOS / "rules.json"  # tus listas y excepciones: personal, no va en el repo (se crea desde reglas.defecto.json)
 REGLAS_DEFECTO = ROOT / "reglas.defecto.json"
-SEMILLAS = ("fechas.json", "artistas.json")  # conocimiento verificado que viene con la app
+SEMILLAS = ("fechas.json", "artistas.json")
+LIKED = "Liked_Songs"  # «Canciones que te gustan»: una lista más, salvo que Spotify no deja reordenarla en su sitio  # conocimiento verificado que viene con la app
 
 
 def _sembrar():
@@ -120,7 +121,17 @@ def rules():
         guardar_reglas(r)
     out = {**defecto, **r}
     out["excepciones"] = {**defecto.get("excepciones", {}), **(r.get("excepciones") or {})}
+    if "copia_ordenada" not in r:  # antes de la 1.6.0: solo Liked se podía ordenar en una lista nueva (liked_ordenar)
+        out["copia_ordenada"] = copia_ordenada(r)
     return out
+
+
+def copia_ordenada(R):
+    """Listas que se ordenan en una copia nueva (no en su sitio). Lee también el formato de antes de la 1.6.0
+    (`liked_ordenar: true` = solo Liked)."""
+    if isinstance(R.get("copia_ordenada"), list):
+        return list(R["copia_ordenada"])
+    return [LIKED] if R.get("liked_ordenar") else []
 
 
 def guardar_reglas(r):

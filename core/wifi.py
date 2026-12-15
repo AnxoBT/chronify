@@ -2,9 +2,16 @@
 junta los datos de los dos en ambos sentidos, pasa el zip de Exportify más nuevo y, si uno es el móvil y el otro
 tiene una versión más nueva de la app, se la pasa para instalarla.
 
-Uno **espera** (abre un puerto en la red local solo 2 minutos y enseña su dirección y un código) y el otro **conecta**
-escribiendo los dos. Todo va cifrado y autenticado con ese código (core/cifrado.py); 5 intentos fallidos cierran la
-espera. Recomendado: que espere el móvil y conecte el PC (así el cortafuegos de Windows no pregunta nada).
+Uno **recibe** (abre un puerto en la red local solo 2 minutos y enseña un código y su dirección) y el otro **conecta**
+escribiendo el código. Todo va cifrado y autenticado con ese código (core/cifrado.py); 5 intentos fallidos cierran la
+espera. Recomendado: que reciba el móvil y conecte el PC (así el cortafuegos de Windows no pregunta nada).
+
+Descubrimiento automático (para no tener que escribir la dirección): el que conecta pregunta por difusión UDP en la red
+local (puerto PUERTO_DESCUBRIR, propio de Chronify) "¿hay algún Chronify recibiendo?" y el que recibe contesta solo a
+él con un anuncio: app, versión, puerto y un nombre genérico ("PC", "Android"). Ni la pregunta ni el anuncio llevan el
+código ni datos personales: el código sigue siendo el secreto. Se hace así (pregunta → respuesta) y no con anuncios que
+el otro escucha porque Windows deja pasar la respuesta a una difusión propia sin abrir el cortafuegos, y escuchar en un
+puerto fijo sí lo haría saltar. Si no contesta nadie (redes que bloquean la difusión), se pide la dirección.
 """
 import json
 import secrets
@@ -17,6 +24,10 @@ from urllib.request import Request, urlopen
 from core import actualizar, cifrado, config, sincro
 
 PUERTOS = (8767, 8768, 8769)
+PUERTO_DESCUBRIR = 48766  # UDP, solo para encontrarse en la red (distinto del de UniSync)
+PREGUNTA = b"CHRONIFY?1"
+ANUNCIO = b"CHRONIFY!1"
+DESCUBRIR_SEG = 2.5  # lo que espera respuestas el que conecta
 ESPERA = 120  # segundos que se queda abierto
 MAX_FALLOS = 5
 MAX_CUERPO = 120_000_000
@@ -24,7 +35,7 @@ MAX_INICIAL = 1_000_000  # antes de la primera petición autenticada
 _UNA = threading.Lock()
 GANCHOS = {"bloqueo": threading.Lock(), "recargar": lambda: None}  # web/server.py pone su LOCK y recargar()
 ESTADO = {"esperando": False, "direccion": "", "codigo": "", "hasta": 0, "fallos": 0, "conectando": False,
-          "log": [], "error": None, "resultado": None, "apk_listo": None}
+          "log": [], "error": None, "resultado": None, "apk_listo": None, "pedir_direccion": False}
 _SRV = {"srv": None, "ks": None, "sal": b"", "ultimo_id": 0}
 
 
@@ -43,6 +54,97 @@ def ip_local():
         return "127.0.0.1"
     finally:
         s.close()
+
+
+# ---------- descubrimiento en la red local (UDP) ----------
+
+class SinDescubrir(RuntimeError):
+    """Nadie ha contestado a la pregunta por la red: hay que escribir la dirección."""
+
+
+def nombre_dispositivo():
+    return "Android" if _android() else "PC"
+
+
+def _destinos(puerto=None):
+    """A dónde se manda la pregunta: difusión general y la de cada red de este equipo (supuesta /24: en Windows la
+    general solo sale por una tarjeta de red)."""
+    puerto = puerto or PUERTO_DESCUBRIR
+    ips = {ip_local()}
+    try:
+        ips |= {i[4][0] for i in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
+    except OSError:
+        pass
+    redes = sorted({ip.rsplit(".", 1)[0] + ".255" for ip in ips if ip.count(".") == 3 and not ip.startswith("127.")})
+    return [("255.255.255.255", puerto), *((r, puerto) for r in redes)]
+
+
+def _anuncio(puerto_tcp):
+    from core.version import VERSION
+    return ANUNCIO + json.dumps({"app": "chronify", "version": VERSION, "puerto": puerto_tcp,
+                                 "nombre": nombre_dispositivo()}).encode()
+
+
+def _contestar(srv, puerto_tcp):
+    """Mientras se recibe: contesta a las preguntas de la red con el anuncio (solo a quien pregunta)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("", PUERTO_DESCUBRIR))
+    except OSError:
+        s.close()
+        return  # otro programa usa el puerto: el otro tendrá que escribir la dirección
+    s.settimeout(0.5)
+    try:
+        while ESTADO["esperando"] and _SRV["srv"] is srv:
+            try:
+                datos, quien = s.recvfrom(256)
+            except (socket.timeout, OSError):
+                continue
+            if datos == PREGUNTA:
+                try:
+                    s.sendto(_anuncio(puerto_tcp), quien)
+                except OSError:
+                    pass
+    finally:
+        s.close()
+
+
+def descubrir(segundos=None, destinos=None):
+    """Chronify que están recibiendo en la red: [{"direccion": "ip:puerto", "nombre", "version"}]. Pregunta por
+    difusión cada medio segundo y recoge las respuestas."""
+    segundos = DESCUBRIR_SEG if segundos is None else segundos
+    destinos = destinos or _destinos()
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    s.settimeout(0.25)
+    vistos, hasta, siguiente = {}, time.time() + segundos, 0
+    try:
+        while time.time() < hasta:
+            if time.time() >= siguiente:
+                for d in destinos:
+                    try:
+                        s.sendto(PREGUNTA, d)
+                    except OSError:
+                        pass
+                siguiente = time.time() + 0.5
+            try:
+                datos, (ip, _) = s.recvfrom(1024)
+            except (socket.timeout, OSError):
+                continue
+            if not datos.startswith(ANUNCIO):
+                continue
+            try:
+                a = json.loads(datos[len(ANUNCIO):])
+                puerto = int(a["puerto"])
+            except (ValueError, KeyError, TypeError):
+                continue
+            if a.get("app") == "chronify" and 0 < puerto < 65536:
+                vistos[f"{ip}:{puerto}"] = {"direccion": f"{ip}:{puerto}", "nombre": str(a.get("nombre", ""))[:20],
+                                            "version": str(a.get("version", ""))[:20]}
+    finally:
+        s.close()
+    return list(vistos.values())
 
 
 # ---------- mensajes: cabecera JSON + "\n" + datos binarios, todo sellado ----------
@@ -70,7 +172,8 @@ def _atender(cab, carga):
     if op == "hola":
         return _info(), b""
     if op == "datos":
-        return {}, json.dumps(sincro.datos(), ensure_ascii=False).encode()
+        from core import escuchas  # sin el historial de escuchas si el otro ya tiene lo mismo
+        return {}, json.dumps(escuchas.aligerar(sincro.datos(), cab.get("escuchas")), ensure_ascii=False).encode()
     if op == "recibir":
         with GANCHOS["bloqueo"]:
             cambios = sincro.recibir(json.loads(carga))
@@ -166,8 +269,9 @@ def esperar():
         raise RuntimeError("No hay ningún puerto libre para esperar la conexión")
     _SRV["srv"] = srv
     ESTADO.update(esperando=True, direccion=f"{ip_local()}:{puerto}", codigo=codigo, hasta=time.time() + ESPERA,
-                  fallos=0, error=None, resultado=None)
+                  fallos=0, error=None, resultado=None, pedir_direccion=False)
     threading.Thread(target=srv.serve_forever, daemon=True, name="wifi").start()
+    threading.Thread(target=_contestar, args=(srv, puerto), daemon=True, name="wifi-descubrir").start()
     threading.Thread(target=_vigilar, daemon=True).start()
     return estado()
 
@@ -199,7 +303,27 @@ def estado():
 # ---------- quien conecta ----------
 
 def conectar(direccion, codigo, log=print):
-    """Sincroniza con el dispositivo que espera en 'direccion' (IP:puerto). Devuelve {aqui, alli}."""
+    """Sincroniza con el dispositivo que recibe en 'direccion' (IP:puerto). Sin dirección, lo busca en la red
+    (descubrir) y, si no encuentra a nadie, lanza SinDescubrir. Devuelve {aqui, alli, t, direccion}."""
+    direccion = (direccion or "").strip()
+    if direccion:
+        return _conectar(direccion, codigo, log)
+    log("Buscando el otro dispositivo en la red…")
+    hallados = descubrir()
+    if not hallados:
+        raise SinDescubrir("No encuentro el otro dispositivo en la red: escribe la dirección que enseña")
+    error = None
+    for h in hallados:  # normalmente uno; con varios, el que acepte el código
+        try:
+            return _conectar(h["direccion"], codigo, log)
+        except RuntimeError as e:
+            error = e
+            if str(e) != "Código incorrecto":
+                raise
+    raise error
+
+
+def _conectar(direccion, codigo, log):
     from core.version import VERSION
     direccion = direccion.strip().removeprefix("http://").rstrip("/")
     if ":" not in direccion:
@@ -235,11 +359,14 @@ def conectar(direccion, codigo, log=print):
 
     otro, _ = pedir("hola")
     log("Leyendo sus datos…")
-    _, b = pedir("datos")
+    from core import escuchas
+    _, b = pedir("datos", {"escuchas": escuchas.cargar().huella()}, timeout=180)
+    suyos = json.loads(b)
     with GANCHOS["bloqueo"]:
-        aqui = sincro.recibir(json.loads(b))
+        aqui = sincro.recibir(suyos)
     log("Pasándole los datos de aquí…")
-    alli = pedir("recibir", carga=json.dumps(sincro.datos(), ensure_ascii=False).encode())[0].get("cambios", [])
+    mios = escuchas.aligerar(sincro.datos(), (suyos.get("escuchas") or {}).get("huella"))
+    alli = pedir("recibir", carga=json.dumps(mios, ensure_ascii=False).encode(), timeout=180)[0].get("cambios", [])
 
     p, mtime = sincro.zip_reciente()
     if p and mtime > (otro.get("zip") or 0) + 1:
@@ -269,4 +396,4 @@ def conectar(direccion, codigo, log=print):
             aqui.insert(0, f"Chronify v{otro['version']} (pulsa Instalar)")
 
     pedir("fin", {"aqui": aqui, "alli": alli})
-    return {"aqui": aqui, "alli": alli, "t": time.strftime("%d/%m %H:%M")}
+    return {"aqui": aqui, "alli": alli, "t": time.strftime("%d/%m %H:%M"), "direccion": direccion}

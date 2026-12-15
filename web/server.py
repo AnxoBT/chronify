@@ -59,11 +59,17 @@ def recargar():
                                                           R.get("solo_lectura", []))
         ESTADO["cargado"] = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
         ESTADO["fuente"] = "Exportify (CSV)"
+    try:  # historial de escuchas de Spotify en Descargas (solo en el PC; cada archivo una vez)
+        from core import escuchas
+        escuchas.detectar()
+    except Exception as e:
+        print(f"No se pudo leer el historial de escuchas: {e!r}")
 
 
 def propias():
-    """Ids de las canciones de tus listas (sin las que solo están en listas que sigues de otros)."""
-    return {t for l in ESTADO["listas"].values() if not l.ajena and not l.solo_lectura for t in l.pistas}
+    """Ids de las canciones de tus listas, todas por igual (sin las que solo están en listas que sigues de otros;
+    las ignoradas ni se leen)."""
+    return {t for l in ESTADO["listas"].values() if not l.ajena for t in l.pistas}
 
 
 def peticiones(o):
@@ -80,7 +86,7 @@ def peticiones(o):
         return None
 
 
-CLAVES_LISTAS = ("mix", "idiomas", "friki", "decadas", "generos", "no_reordenar", "ignorar", "liked_ordenar")
+CLAVES_LISTAS = ("mix", "idiomas", "friki", "decadas", "generos", "no_reordenar", "ignorar", "copia_ordenada", "solo_lectura")
 CREADAS = "listas_creadas.json"  # {lista: id de la lista nueva en Spotify} (p. ej. Liked ordenada por fecha)
 
 
@@ -89,12 +95,15 @@ def reglas_listas():
     if not ESTADO["cargado"]:
         recargar()
     R = config.rules()
-    vistas = {l.nombre: {"nombre": l.nombre, "n": len(set(l.pistas)), "solo_lectura": l.solo_lectura}
+    # "en_su_sitio": False si Spotify no deja reordenarla (Liked): su "ordenar" solo puede ser en una copia nueva
+    vistas = {l.nombre: {"nombre": l.nombre, "n": len(set(l.pistas)), "en_su_sitio": l.nombre != config.LIKED}
               for l in ESTADO["listas"].values() if not l.ajena}
     for n in R.get("ignorar") or []:  # las ignoradas no se cargan: se enseñan igual para poder quitarlas
-        vistas.setdefault(n, {"nombre": n, "n": None, "solo_lectura": n in (R.get("solo_lectura") or [])})
-    return {**{k: R.get(k) for k in CLAVES_LISTAS},
-            "listas": sorted(vistas.values(), key=lambda x: (x["solo_lectura"], -(x["n"] or 0), config.norm(x["nombre"])))}
+        vistas.setdefault(n, {"nombre": n, "n": None, "en_su_sitio": n != config.LIKED})
+    vacio = {"mix": "", "friki": "", "decadas": {}}
+    return {**{k: R.get(k) or vacio.get(k, []) for k in CLAVES_LISTAS},
+            "copia_ordenada": config.copia_ordenada(R),
+            "listas": sorted(vistas.values(), key=lambda x: (-(x["n"] or 0), config.norm(x["nombre"])))}
 
 
 def guardar_listas(b):
@@ -111,10 +120,18 @@ def guardar_listas(b):
         if not 1800 <= x <= 2200:
             raise ValueError(f"año fuera de rango: {x}")
         return x
-    nuevo = {"mix": str(b.get("mix") or "").strip(), "friki": str(b.get("friki") or "").strip(),
-             "liked_ordenar": bool(b.get("liked_ordenar"))}
-    for k in ("idiomas", "generos", "no_reordenar", "ignorar"):
+    R = config.rules()
+    nuevo = {"mix": str(b.get("mix") or "").strip(), "friki": str(b.get("friki") or "").strip()}
+    for k in ("idiomas", "generos", "no_reordenar", "ignorar", "copia_ordenada"):
         nuevo[k] = nombres(b.get(k) or [])
+    if "liked_ordenar" in b and "copia_ordenada" not in b:  # páginas de antes de la 1.6.0
+        nuevo["copia_ordenada"] = [config.LIKED] if b.get("liked_ordenar") else []
+    # solo lectura: si no se manda, se queda como estaba (Liked, por defecto)
+    nuevo["solo_lectura"] = nombres(b["solo_lectura"]) if "solo_lectura" in b else list(R.get("solo_lectura") or [])
+    # en una copia o en su sitio, no las dos cosas
+    nuevo["no_reordenar"] = [n for n in nuevo["no_reordenar"] if n not in nuevo["copia_ordenada"]]
+    # compatibilidad con versiones anteriores (al sincronizar con un dispositivo sin actualizar)
+    nuevo["liked_ordenar"] = config.LIKED in nuevo["copia_ordenada"]
     dec = b.get("decadas") or {}
     if not isinstance(dec, dict):
         raise ValueError("épocas no válidas")
@@ -128,9 +145,8 @@ def guardar_listas(b):
         nuevo["friki"] = ""
     if nuevo["mix"] and nuevo["mix"] in nuevo["idiomas"]:
         raise ValueError("La lista general no puede formar parte de sí misma")
-    R = config.rules()
     antes = {k: R.get(k) for k in CLAVES_LISTAS}
-    for k in ("idiomas", "generos", "no_reordenar", "ignorar"):  # se conserva el orden que ya tenían
+    for k in ("idiomas", "generos", "no_reordenar", "ignorar", "copia_ordenada", "solo_lectura"):  # se conserva el orden
         viejo = list(antes.get(k) or [])
         nuevo[k].sort(key=lambda n: viejo.index(n) if n in viejo else len(viejo))
     viejo = list(antes.get("decadas") or {})
@@ -222,6 +238,9 @@ def _cambiar_lista(tid, desde, hacia):
             raise ValueError("Solo se mueven canciones entre listas de época")
         L, C = ESTADO["listas"], ESTADO["cat"]
         a, b = L.get(desde) if desde else None, L.get(hacia)
+        for x in (a, b):
+            if x and x.solo_lectura:
+                raise ValueError(f"{x.nombre} es de solo lectura: Chronify no la cambia (Ajustes → Tus listas)")
         if not b or not b.spotify_id or (desde and (not a or not a.spotify_id)):
             raise ValueError("Primero pulsa 'Spotify (API)' para leer las listas")
         if desde and tid not in a.pistas:
@@ -372,7 +391,7 @@ def _ordenar(nombres, forzar=False):
                 if not o or not l:
                     log(f"{nombre}: no la encuentro, la salto")
                     continue
-                if o["fija"] or not l.spotify_id:  # Liked: no se puede mover; se ordena en una lista nueva
+                if o["fija"] or o["en_lista_nueva"] or not l.spotify_id:  # se ordena en una copia nueva (Liked: siempre)
                     saltadas.append(nombre)
                     log(f"{nombre}: no se reordena aquí, la salto")
                     continue
@@ -382,7 +401,7 @@ def _ordenar(nombres, forzar=False):
                 if o["sin_verificar"] and not forzar:
                     saltadas.append(nombre)
                     log(f"{nombre}: la salto, tiene {len(o['sin_verificar'])} {'canción' if len(o['sin_verificar']) == 1 else 'canciones'} con la fecha de Spotify sin verificar "
-                        "(revísalas en Fechas → Nuevas o pulsa 'ordenar igualmente')")
+                        "(revísalas en Fechas por revisar → Nuevas o pulsa 'ordenar igualmente')")
                     continue
                 if SP["cancelar"]:
                     quedan += nombres[i:]
@@ -758,11 +777,20 @@ class H(BaseHTTPRequestHandler):
         from urllib.parse import unquote
         n = int(self.headers.get("Content-Length") or 0)
         nombre = Path(unquote(self.headers.get("X-Nombre") or "")).name
-        if not n or n > 80_000_000 or Path(nombre).suffix.lower() not in (".zip", ".csv"):
+        if not n or n > 300_000_000 or Path(nombre).suffix.lower() not in (".zip", ".csv", ".json"):
+            return self._send(400, {"error": "Elige el zip de Exportify (o un CSV)"})
+        datos = self.rfile.read(n)
+        from core import escuchas
+        if escuchas.es_historial(nombre, datos):  # paquetes de datos de Spotify: no se guarda el zip (lleva IPs y más)
+            try:
+                r = escuchas.importar([(nombre, datos)])
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            return self._send(200, {"ok": True, "nombre": nombre, "escuchas": r["nuevas"], **r})
+        if n > 80_000_000 or Path(nombre).suffix.lower() == ".json":
             return self._send(400, {"error": "Elige el zip de Exportify (o un CSV)"})
         destino = config.DATOS / "data"
         destino.mkdir(parents=True, exist_ok=True)
-        datos = self.rfile.read(n)
         tmp = destino / (nombre + ".tmp")
         tmp.write_bytes(datos)
         tmp.replace(destino / nombre)
@@ -840,6 +868,12 @@ class H(BaseHTTPRequestHandler):
                 estadisticas.guardar_foto(st, fotos)
             st["evolucion"] = estadisticas.evolucion(fotos)
             return self._send(200, st)
+        if u.path == "/api/escuchas":  # ?anio=2024 → estadísticas del historial de escuchas (sin año: de siempre)
+            from core import escuchas
+            if not ESTADO["cargado"]:
+                recargar()
+            anio = int(q["anio"]) if q.get("anio", "").isdigit() else None
+            return self._send(200, escuchas.calcular(anio, propias() if ESTADO["listas"] else None, ESTADO["cat"]))
         if u.path == "/api/artistas":
             from core import artistas
             return self._send(200, {**ART, "pendientes": len(artistas.pendientes(_nombres_artistas()))})
@@ -876,8 +910,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {"carpeta": str(copia.carpeta()), "ultima": u_ and {
                 "ruta": u_["ruta"], "fecha": time.strftime("%d/%m/%Y %H:%M", time.localtime(u_["t"]))}})
         if u.path == "/api/sincro/datos":  # el PC pide los datos de este dispositivo (por adb)
-            from core import sincro
-            return self._send(200, sincro.datos())
+            from core import escuchas, sincro
+            return self._send(200, escuchas.aligerar(sincro.datos(), q.get("escuchas")))
         if u.path == "/api/sincro/zip":  # el PC se trae el zip de Exportify de aquí cuando es más nuevo que el suyo
             from core import sincro
             from urllib.parse import quote
@@ -958,6 +992,14 @@ class H(BaseHTTPRequestHandler):
             recargar()
             return self._send(200, {"ok": True})
         b = self._body()
+        if u.path == "/api/imagenes":  # {pistas:[ids], artistas:[[nombre, id de una canción suya]]} → portadas y fotos
+            from core import imagenes  # del oEmbed de Spotify (resumen del año); unas pocas peticiones por llamada
+            arts = [x for x in (b.get("artistas") or [])[:12] if isinstance(x, list) and len(x) == 2]
+            return self._send(200, imagenes.buscar((b.get("pistas") or [])[:40], arts))
+        if u.path == "/api/previews":  # {canciones:[[artista, título]]} → fragmentos de 30 s (core/previews.py)
+            from core import previews
+            cs = [x for x in (b.get("canciones") or [])[:20] if isinstance(x, list) and len(x) == 2]
+            return self._send(200, previews.buscar(cs))
         if u.path.startswith("/api/crear/"):  # pestaña Crear lista (core/crear.py)
             return self._crear(u.path.rsplit("/", 1)[-1], b)
         if u.path == "/api/fecha":  # {id, fecha}: fecha manual
@@ -1070,13 +1112,15 @@ class H(BaseHTTPRequestHandler):
                 except RuntimeError as e:
                     return self._send(400, {"error": str(e)})
             direccion, codigo = str(b.get("direccion") or "").strip(), str(b.get("codigo") or "")
-            if not direccion or len(wifi.cifrado.normalizar(codigo)) != 10:
-                return self._send(400, {"error": "Escribe la dirección y el código de 10 caracteres que enseña el otro dispositivo"})
-            wifi.ESTADO.update(conectando=True, log=[], error=None, resultado=None)
+            if len(wifi.cifrado.normalizar(codigo)) != 10:
+                return self._send(400, {"error": "Escribe el código de 10 caracteres que enseña el otro dispositivo"})
+            wifi.ESTADO.update(conectando=True, log=[], error=None, resultado=None, pedir_direccion=False)
 
             def tarea():
                 try:
                     wifi.ESTADO["resultado"] = wifi.conectar(direccion, codigo, wifi.ESTADO["log"].append)
+                except wifi.SinDescubrir as e:  # sin respuesta en la red: la página pide la dirección
+                    wifi.ESTADO.update(error=str(e), pedir_direccion=True)
                 except Exception as e:  # noqa: BLE001
                     wifi.ESTADO["error"] = str(e)
                 finally:

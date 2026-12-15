@@ -44,7 +44,7 @@ def _decada(a):
 def elegir_lista(listas, R, lista=None):
     """(nombre pedido, Lista o None): la pedida; por defecto Mix y, si no hay (otro usuario sin configurar), la lista
     propia más grande."""
-    mayor = max((x for x in listas.values() if not x.ajena and not x.solo_lectura), key=lambda x: len(set(x.pistas)), default=None)
+    mayor = max((x for x in listas.values() if not x.ajena), key=lambda x: len(set(x.pistas)), default=None)
     nombre = lista or (R or {}).get("mix") or (mayor.nombre if mayor else "")
     return nombre, buscar(listas, nombre)
 
@@ -71,11 +71,12 @@ def calcular(listas, cat, F=None, R=None, lista=None):
         arts = _artistas(p)
         return next((a for a in arts if info.get(a, {}).get("pais")), arts[0] if arts else "")
 
-    # selector: primero las canciones que te gustan (Liked_Songs), luego de más a menos canciones
+    # selector: primero la general (si la hay), luego de más a menos canciones
     elegibles = [x for x in listas.values() if not x.ajena]
+    general = norm(R.get("mix") or "")
     out = {"lista": l.nombre,
-           "listas": [{"nombre": x.nombre, "n": len(set(x.pistas)), "favoritas": x.solo_lectura}
-                      for x in sorted(elegibles, key=lambda x: (not x.solo_lectura, -len(set(x.pistas)), norm(x.nombre)))],
+           "listas": [{"nombre": x.nombre, "n": len(set(x.pistas))}
+                      for x in sorted(elegibles, key=lambda x: (norm(x.nombre) != general, -len(set(x.pistas)), norm(x.nombre)))],
            "artistas_mb": {"total": len(info), "con_datos": sum(1 for a in info if A.clave(a) in cache_mb)}}
 
     # ── resumen ──
@@ -228,7 +229,7 @@ def calcular(listas, cat, F=None, R=None, lista=None):
                        for d in decadas if any(anio[t] and _decada(anio[t]) == d for t in con_dur)]}
 
     # ── cuándo añades música (fecha de añadido de las listas de idioma, que conservan el histórico) ──
-    # las listas que conservan su historial (idiomas, Liked_Songs) usan su propia fecha de añadido;
+    # las listas que conservan su historial (las que no se reordenan o son de solo lectura) usan su propia fecha de añadido;
     # el resto (reordenadas o rehechas) la de las listas de idioma
     anadida = {}
     propia = l.solo_lectura or norm(l.nombre) in {norm(n) for n in R.get("no_reordenar", [])}
@@ -312,7 +313,7 @@ def calcular(listas, cat, F=None, R=None, lista=None):
     if dec:
         d, n = dec.most_common(1)[0]
         cur.append({"t": "Tu década favorita", "v": f"los {d[2:] if d < '2000s' else d}", "d": f"{n} canciones ({round(100 * n / len(con_anio))} %)"})
-    propias_l = [x for x in listas.values() if not x.solo_lectura and not x.ajena]
+    propias_l = [x for x in listas.values() if not x.ajena]
     en_listas = Counter(t for x in propias_l for t in set(x.pistas) if t in P)
     if en_listas:
         t, n = max(en_listas.items(), key=lambda kv: (kv[1], P[kv[0]].popularidad or 0))
@@ -362,6 +363,11 @@ def calcular(listas, cat, F=None, R=None, lista=None):
     out["discos"] = discos.calcular(P, cache_json(musicbrainz.CACHE))
 
     out["anios"] = tu_anio(P, anio, anadida, canciones_de, info, principal, listas, R, F)
+    # escuchas de ese año (historial de Spotify, core/escuchas.py), para que el resumen del año pueda usarlas
+    from core import escuchas
+    for y, e in escuchas.por_anios().items():
+        if y in out["anios"]:
+            out["anios"][y]["escuchas"] = e
     return out
 
 
@@ -423,26 +429,54 @@ def tu_anio(P, anio, anadida, canciones_de, info, principal, listas, R, F):
             am = Counter(a for t in tm for a in _artistas(P[t]))
             art, n_art = min(am.items(), key=lambda kv: (-kv[1], kv[0].casefold())) if am else ("", 0)
             top = max(tm, key=lambda t: P[t].popularidad or 0)  # la más conocida de las de ese mes (empate: la primera)
+            de_art = [t for t in tm if art in _artistas(P[t])]  # una canción del artista del mes (su foto sale de ahí)
             cada_mes.append({"mes": m, "n": len(tm), "artista": art, "n_artista": n_art,
-                             "cancion": {"id": top, "t": P[top].etiqueta()}})
+                             "pista_artista": max(de_art, key=lambda t: P[t].popularidad or 0) if de_art else "",
+                             "cancion": {"id": top, "t": P[top].etiqueta(), "titulo": P[top].titulo,
+                                         "artista": ", ".join(_artistas(P[top]))}})
+        # para las imágenes del resumen (core/imagenes.py): una canción de cada artista (su foto sale de ahí),
+        # las más conocidas y los discos de los que más añadiste (agrupados por nombre + primer artista)
+        pop = lambda t: P[t].popularidad or 0  # noqa: E731
+        de_artista, de_decada = {}, {}  # la canción más conocida de cada artista y de cada década
+        for t in sorted(ts, key=pop, reverse=True):
+            for a in _artistas(P[t]):
+                de_artista.setdefault(a, t)
+            if anio[t]:
+                de_decada.setdefault(_decada(anio[t]), t)
+        grupos = defaultdict(list)
+        for t in ts:
+            if P[t].album.strip():
+                grupos[(norm(P[t].album), (_artistas(P[t]) or [""])[0].casefold())].append(t)
+        discos_anio = sorted(grupos.values(), key=lambda g: (-len(g), -max(map(pop, g)), P[g[0]].album.casefold()))[:6]
+        # música del resumen (core/previews.py): artista principal y título de cada canción que puede sonar
+        suenan = {top_anio, *sorted(ts, key=pop, reverse=True)[:5], *(de_artista[a] for a, _ in arts.most_common(8)),
+                  *(max(g, key=pop) for g in discos_anio), *de_decada.values(), *(m["cancion"]["id"] for m in cada_mes)}
+        if con_anio:
+            suenan |= {con_anio[0], con_anio[-1]}
         n_nuevos = sum(1 for k, v in primera_vez.items() if k[0] == "a" and v == y)
         del_anio = sum(1 for t in ts if anio[t] and anio[t] >= y - 1)  # salidas ese año o el anterior
         edades = [y - anio[t] for t in ts if anio[t]]
         out[y] = {
             "n": len(ts), "minutos": round(sum(P[t].duracion or 0 for t in ts) / 60000),
-            "artistas": [{"nombre": a, "n": n} for a, n in arts.most_common(8)],
+            "artistas": [{"nombre": a, "n": n, "pista": de_artista[a]} for a, n in arts.most_common(8)],
+            "canciones_top": [{"id": t, "t": P[t].etiqueta(), "titulo": P[t].titulo, "artista": ", ".join(_artistas(P[t]))}
+                              for t in sorted(ts, key=pop, reverse=True)[:5]],
+            "discos": [{"nombre": P[g[0]].album, "artista": (_artistas(P[g[0]]) or [""])[0], "n": len(g),
+                        "pista": max(g, key=pop)} for g in discos_anio],
             "nuevos_artistas": sorted({k[1] for k, v in primera_vez.items() if k[0] == "a" and v == y}, key=lambda a: -arts[a])[:8],
             "n_nuevos_artistas": n_nuevos,
             "n_artistas": len(arts),
             "nuevos_paises": sorted(k[1] for k, v in primera_vez.items() if k[0] == "p" and v == y),
             "generos": [{"nombre": g, "n": n} for g, n in gen.most_common(4)],
-            "decadas": [{"decada": d, "n": n} for d, n in sorted(dec.items())],
+            "decadas": [{"decada": d, "n": n, "pista": de_decada[d]} for d, n in sorted(dec.items())],
             "mes": {"nombre": MESES[mes - 1], "n": n_mes},
             "por_mes": [meses.get(m, 0) for m in range(1, 13)],
             "primera": {"id": ts[0], "t": P[ts[0]].etiqueta(), "d": cuando[ts[0]].strftime("%d/%m")},
             "ultima": {"id": ts[-1], "t": P[ts[-1]].etiqueta(), "d": cuando[ts[-1]].strftime("%d/%m")},
-            "antigua": con_anio and {"id": con_anio[0], "t": P[con_anio[0]].etiqueta(), "anio": anio[con_anio[0]]},
-            "reciente": con_anio and {"id": con_anio[-1], "t": P[con_anio[-1]].etiqueta(), "anio": anio[con_anio[-1]]},
+            "antigua": con_anio and {"id": con_anio[0], "t": P[con_anio[0]].etiqueta(), "anio": anio[con_anio[0]],
+                                     "titulo": P[con_anio[0]].titulo, "artista": ", ".join(_artistas(P[con_anio[0]]))},
+            "reciente": con_anio and {"id": con_anio[-1], "t": P[con_anio[-1]].etiqueta(), "anio": anio[con_anio[-1]],
+                                      "titulo": P[con_anio[-1]].titulo, "artista": ", ".join(_artistas(P[con_anio[-1]]))},
             "del_anio": del_anio,
             "edad_media": round(mean(edades), 1) if edades else None,  # años que tenía la canción al añadirla
             "dia": {"fecha": dia.strftime("%d/%m"), "semana": DIAS[dia.weekday()], "n": n_dia},
@@ -453,6 +487,7 @@ def tu_anio(P, anio, anadida, canciones_de, info, principal, listas, R, F):
             "n_nuevos_generos": len(nuevos_g),
             "n_generos": len(gen_sp),
             "cada_mes": cada_mes,
+            "musica": {t: [(_artistas(P[t]) or [""])[0], P[t].titulo] for t in sorted(suenan)},
             "cancion_anio": {"id": top_anio, "t": P[top_anio].etiqueta(), "titulo": P[top_anio].titulo,
                              "artista": ", ".join(_artistas(P[top_anio])), "anio": anio[top_anio],
                              "seg": round((P[top_anio].duracion or 0) / 1000)},

@@ -2,6 +2,43 @@
 
 English version of `CHANGELOG.md` (shown in the app's "What's new" window when the interface is in English).
 
+## v1.6.0 — 2026-12-15
+
+- **Four tabs, one per feature**: **Sort** (your playlists, what doesn't add up, each playlist with its status and
+  its button, and dates to review), **Create**, **Statistics** and **Settings** (with the history inside).
+- **Easier sync**: a single box in Settings. Choose how (phone by cable, another device over Wi-Fi or a backup) and
+  only the steps for this device show up. Over Wi-Fi you no longer type the address: the connecting device finds the
+  receiving one on your network and the code is enough (if your network doesn't allow it, it asks for the address).
+  The result looks the same by cable and over Wi-Fi: what was received and what was sent.
+- **Clearer playlists setup**: what each playlist is, with general names (general, part of the general one, era,
+  genre, ignore), and how it's sorted (in place, no, or in a new copy). **Liked Songs is one more playlist**: it can
+  be the general one, part of it or a genre; since Spotify doesn't let you reorder it, it's sorted in a copy. Any
+  playlist can be sorted in a copy. Your previous setup stays exactly as it was.
+- Create playlist uses all your playlists by default (Liked Songs too).
+- Shorter Settings: technical bits go in **Advanced**, version and guide in **About**, the Spotify account folded
+  while it's not connected, and explanations under “ⓘ How it works”. Restoring a backup warns that it replaces your data.
+- New look: a card for each playlist, a single main button per screen, empty states that take you to what's missing
+  and, on the phone, bigger buttons and rows that scroll sideways. The start guide has a new step: “Sync your devices”.
+- **Refreshed year in review**: real album covers and artist photos (no account or Premium: they come from Spotify's
+  public link preview and are saved so they aren't fetched again; offline you see initials), a blurred cover as the
+  background and a visual for every screen: your artist of the year, your albums as a mosaic, a ring of days, months
+  and decades as columns with their covers, genres as bubbles, a map with the new countries, your profile with its
+  icon and a final card you can save as an image to share. The web version shows covers; artist photos only on PC and phone.
+- **With music**: every screen of the year in review plays its song (a 30-second preview, no account needed): your song
+  of the year, your top artist's best-known song, one from your top album… It fades when you move to the next screen,
+  pauses when you hold, close or leave the app, and the 🔊/🔇 button at the top mutes it (remembered).
+- On the phone all the photos of the year in review now show up: an image that failed because of the network is no
+  longer left without a photo forever (it is retried a bit later or next time) and, when syncing, a photo the other
+  device has wins over a "not available". The artist of the month photo shows up too.
+- **Your listening** (new in Statistics): import the data Spotify gives you for free (Account → Privacy → Download
+  your data) with “Import zip…” or, on the PC, by leaving it in Downloads, and you'll see what you really listen to:
+  hours by year, month, day and time, the songs, artists and albums you play most (by plays or by time), longest
+  streak, discoveries, what you skip most, where you listen, the most repeated in a day, podcasts apart, and how it
+  matches your playlists: what you play a lot and don't have, and what you have and never play. All three packages
+  work: the extended history (your whole life on Spotify), the account data (last year, your library, how Spotify sees
+  you for each artist and what you search for most) and the technical info, which isn't used. Only what the statistics
+  need is kept: never your IP, your device, your email or your payments. It's included in backups and sync.
+
 ## v1.5.2 — 2026-12-14
 
 - **Your data stays yours**: verified dates, corrected countries and MusicBrainz lookups are no longer in the

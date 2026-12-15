@@ -1,4 +1,5 @@
-// Resumen, comprobaciones, orden, fechas, Spotify, ajustes, sincronización e historial
+// Ordenar (tus listas, lo que no cuadra, ordenar y fechas por revisar), Spotify, Ajustes (sincronizar, tus listas,
+// copia, historial, avanzado, acerca de) y la guía de inicio
 let E = null;
 async function cargar(recargar) {
   $("#hstat").textContent = "Leyendo…";
@@ -14,10 +15,16 @@ async function cargar(recargar) {
     card("Listas", E.listas.length), card("Canciones", E.fechas.total),
     card("Fechas por revisar", E.fechas.aprox), card("Errores", nErr, nErr ? "error" : "ok"),
     card("Listas a reordenar", E.orden.filter(o => !o.fija && !o.ordenada).length));
-  $("#tlistas").replaceChildren(...E.listas.map(l => el("tr", {}, el("td", {}, l.nombre), el("td", {}, l.pistas),
+  $("#tlistas").replaceChildren(...E.listas.map(l => el("tr", {}, el("td", {}, nombreLista(l.nombre)), el("td", {}, l.pistas),
     el("td", {className:"muted small"}, l.origen), el("td", {className:"muted small"}, l.fecha))));
   $("#carpetas").textContent = "Busca en: " + E.carpetas.join(" ; ");
-  $("#bienvenida").style.display = E.listas.length ? "none" : "";  // primera vez: cómo empezar
+  // sin listas: un solo paso claro (importar); con listas, leer de nuevo pasa a ser secundario
+  const hay = E.listas.length > 0;
+  $("#sinListas").style.display = hay ? "none" : "";
+  $("#sinListas").replaceChildren(hay ? "" : vacio("Todavía no hay listas. Exporta las tuyas con Exportify (Export All) e impórtalas aquí.",
+    "Importar zip…", () => $("#importarArchivo").click()));
+  $("#cards").style.display = $("#conListas").style.display = hay ? "" : "none";
+  $("#recargar").className = $("#importar").className = "";  // la acción principal es la del estado vacío
   if (E.android) modoAndroid();
   if (E.web) modoWeb();
   pintarAvisos(); pintarOrden(); pintarPendiente(E.pendiente, E.cupo);
@@ -28,27 +35,27 @@ function modoWeb() {
   if (document.body.classList.contains("web")) return;
   document.body.classList.add("web");
   $("#recargar").style.display = "none";
-  $("#importar").className = "pri";
   $("#carpetas").style.display = "none";
-  for (const id of ["#dataDir", "#verBuscar", "#sincAhora"]) { const b = $(id) && $(id).closest(".box"); if (b) b.style.display = "none"; }
-  $("#guardarTxt").style.display = "none";  // cada txt se descarga o se copia desde su lista
+  $("#avanzadoBox").style.display = "none";  // ni carpetas ni actualizador
+  $("#verBuscar").style.display = "none";
+  $("#guardarTxt").closest(".box").style.display = "none";  // cada txt se descarga o se copia desde su lista
   $("#copiaAhora").textContent = "Descargar copia";
-  $("#copiaBox").querySelector(".ayuda").textContent = "Tus datos (fechas, tus listas, excepciones, sesión de Spotify, " +
-    "países…) se guardan en este navegador. Descarga una copia de vez en cuando: si borras los datos del navegador o " +
-    "cambias de dispositivo, la restauras. También sirve una copia del PC. Tiene datos privados: no la subas a ningún sitio público.";
+  $("#copiaAyuda").textContent = "Tus datos se guardan en este navegador: descarga una copia de vez en cuando (si borras " +
+    "los datos del navegador o cambias de dispositivo, la restauras). También sirve una copia del PC. Tiene datos privados: " +
+    "no la subas a ningún sitio público.";
+  pintarModoSinc();
 }
 
 // En el móvil la app no puede leer la carpeta Descargas: el zip se elige con "Importar zip"
 function modoAndroid() {
   document.body.classList.add("android");
   $("#recargar").style.display = "none";
-  $("#importar").className = "pri";
   $("#carpetas").style.display = "none";
-  const exp = $("#dataDir") && $("#dataDir").closest(".box");
-  if (exp) exp.style.display = "none";
+  $("#expBox").style.display = "none";
   // la app de Spotify del móvil no deja seleccionar todo y pegar: los txt no sirven, se ordena por la API
   $("#guardarTxt").closest(".box").style.display = "none";
-  $("#copiaBox").style.display = "none";  // la copia se hace en el PC
+  $("#copiaBox").style.display = "none";  // la copia se hace en el PC (aquí se puede restaurar desde Sincronizar)
+  pintarModoSinc();
 }
 
 // Aviso arriba si un orden en Spotify se quedó a medias (cupo diario, bloqueo o cancelado)
@@ -72,7 +79,7 @@ const EXC = {sin_genero:"sin_genero", sin_decada:"sin_decada", fuera_de_mix:"fue
   no_disponible:"no_disponible"};
 const AVISOS_ABIERTOS = new Set();  // avisos largos desplegados (se conserva al repintar)
 function pintarAvisos() {
-  if (!E.avisos.length) { $("#avisos").replaceChildren(el("div", {className:"box"}, el("span", {className:"tag ok"}, "Todo cuadra"))); return; }
+  if (!E.avisos.length) { $("#avisos").replaceChildren(el("div", {className:"box"}, el("span", {className:"tag ok"}, "✓ Todo cuadra"))); return; }
   $("#avisos").replaceChildren(...E.avisos.map(a => {
     const clave = a.tipo + a.texto + a.lista, abierto = AVISOS_ABIERTOS.has(clave) || a.pistas.length <= 15;
     const ver = abierto ? a.pistas : a.pistas.slice(0, 10);
@@ -118,7 +125,7 @@ function accionesVersiones(a) {
   const conBuena = a.pistas.filter(p => p.principal);
   if (!conApi && !sinBuscar.length)
     return a.pistas.some(p => p.copia) ? el("div", {className:"muted small", style:"margin-top:8px"},
-      "Para buscar y cambiar las copias por la versión buena, pulsa 'Spotify (API)' en Resumen.") : "";
+      "Para buscar y cambiar las copias por la versión buena, pulsa 'Spotify (API)' arriba.") : "";
   return el("div", {className:"row", style:"margin-top:10px"},
     sinBuscar.length ? el("button", {className:"mini pri", onclick: async () => {
       try { await api("/api/spotify/buscar_copias", {ids:sinBuscar.map(p => p.id)}); toast("Buscando…"); pintarSpotify(); } catch (e) { toast(e.message); } }},
@@ -138,7 +145,7 @@ function accionesVersiones(a) {
 // Añade la canción a la lista propuesta (género por sus artistas / época por su fecha), en su sitio cronológico
 function botonAnadir(p, s) {
   if (E.fuente !== "Spotify (API)")
-    return el("span", {className:"muted small", title:s.motivo + " · Pulsa 'Spotify (API)' en Resumen para añadirla desde aquí"}, `→ ¿${s.lista}?`);
+    return el("span", {className:"muted small", title:s.motivo + " · Pulsa 'Spotify (API)' arriba para añadirla desde aquí"}, `→ ¿${s.lista}?`);
   return el("button", {className:"mini pri", title:s.motivo, onclick: async () => {
     if (!confirm(`¿Añadir "${p.t}" a ${s.lista}?\n\n(${s.motivo}). Se coloca en su sitio cronológico.`)) return;
     try { await api("/api/spotify/anadir_a", {id:p.id, hacia:s.lista}); toast("Añadiendo…"); pintarSpotify(); }
@@ -148,7 +155,7 @@ function botonAnadir(p, s) {
 // Pasa la canción a la lista de época que le toca (solo leyendo de Spotify): se añade en su sitio y se quita de la otra
 function botonMoverEpoca(p, desde) {
   if (E.fuente !== "Spotify (API)")
-    return el("span", {className:"muted small", title:"Pulsa 'Spotify (API)' en Resumen para poder moverla desde aquí"}, `→ va en ${p.destino}`);
+    return el("span", {className:"muted small", title:"Pulsa 'Spotify (API)' arriba para poder moverla desde aquí"}, `→ va en ${p.destino}`);
   return el("button", {className:"mini pri", onclick: async () => {
     if (!confirm(`¿Mover "${p.t}" de ${desde} a ${p.destino}?
 
@@ -161,34 +168,42 @@ Se añade a ${p.destino} en su sitio cronológico (allí su fecha de añadido se
 function confirmarSinVerificar(n, quien) {
   if (!n) return {forzar:false};
   const r = prompt(`${quien} tiene ${n} canciones nuevas con la fecha de Spotify sin verificar: se colocarían según esa fecha, que puede estar mal.\n\n` +
-    `Escribe 1 para revisarlas antes (Fechas → Nuevas), o 2 para ordenar igualmente.`, "1");
+    `Escribe 1 para revisarlas antes (Fechas por revisar → Nuevas), o 2 para ordenar igualmente.`, "1");
   if (r === "2") return {forzar:true};
-  if (r === "1") { document.querySelector('#nav button[data-s="fechas"]').click(); $("#filtro").value = "nuevas"; cargarFechas(); }
+  if (r === "1") { irA("ordenar", "#fechasBox"); $("#filtro").value = "nuevas"; cargarFechas(); }
   return null;
 }
 const dias = n => Math.max(1, Math.ceil(n / (E.cupo ? E.cupo.limite : 500)));
 
 function pintarOrden() {
   const api_ = E.fuente === "Spotify (API)";
-  $("#tordenar").replaceChildren(...E.orden.map(o => el("tr", {},
-    el("td", {}, o.lista === "Liked_Songs" ? "Canciones que te gustan" : o.lista),
-    el("td", {}, o.fija ? el("span", {className:"tag info"}, o.solo_lectura ? "solo lectura" : "no se reordena")
-      : o.ordenada ? el("span", {className:"tag ok"}, "ya ordenada") : el("span", {className:"tag aviso"}, `${o.movidas} posiciones cambian`),
-      !o.fija && !o.ordenada && o.peticiones != null ? el("span", {className:"muted small"}, ` · ${o.peticiones} cambios en Spotify${o.peticiones > (E.cupo ? E.cupo.limite : 500) ? ` (~${dias(o.peticiones)} días)` : ""}`) : "",
-      !o.fija && o.sin_verificar ? el("span", {className:"tag aviso", style:"margin-left:6px", title:"Fecha de Spotify sin revisar: ordenar las colocaría según esa fecha"}, `${o.sin_verificar} sin verificar`) : ""),
-    el("td", {className:"row"},
-      E.android ? "" : el("button", {className:"mini", onclick: async () => { await navigator.clipboard.writeText(await api("/api/txt?lista=" + encodeURIComponent(o.clave))); toast(`Copiadas ${o.pistas} canciones de ${o.lista}`); }}, "copiar"),
-      E.android ? "" : el("a", {href:"/api/txt?lista=" + encodeURIComponent(o.clave), download:o.lista + ".txt"}, "descargar"),
-      api_ && o.en_lista_nueva ? el("button", {className:"mini pri", title:"Crea (o actualiza) en Spotify una lista con estas canciones ordenadas por fecha real",
+  const avisosDe = n => E.avisos.filter(a => a.lista === n).reduce((t, a) => t + a.pistas.length, 0);
+  // cada lista, una tarjeta: su estado y su botón
+  $("#tordenar").replaceChildren(...E.orden.map(o => {
+    const nAv = avisosDe(o.lista);
+    const estado = o.fija ? el("span", {className:"tag info"}, o.solo_lectura ? "solo lectura" : "no se reordena")
+      : o.ordenada ? el("span", {className:"tag ok"}, "✓ ordenada")
+      : el("span", {className:"tag aviso"}, o.en_lista_nueva ? "en una copia" : `${o.movidas} posiciones cambian`);
+    const accion = api_ && o.en_lista_nueva ? el("button", {className:"pri", title:"Crea (o actualiza) en Spotify una lista con estas canciones ordenadas por fecha real",
         onclick: async () => {
           try { await api("/api/spotify/crear_ordenada", {lista:o.clave, idioma:IDIOMA}); toast("Creando la lista…"); pintarSpotify(); }
-          catch (e) { toast(e.message); } }}, "crear lista ordenada") : "",
-      api_ && !o.fija && !o.ordenada && !o.en_lista_nueva ? el("button", {className:"mini pri", onclick: async () => {
+          catch (e) { toast(e.message); } }}, "Ordenar en una copia")
+      : api_ && !o.fija && !o.ordenada ? el("button", {className:"pri", onclick: async () => {
         const f = confirmarSinVerificar(o.sin_verificar, o.lista); if (!f) return;
         if (!f.forzar && !confirm(`¿Ordenar ${o.lista} en Spotify? Se moverán ${o.movidas} canciones (no se borra ninguna).` +
           (o.peticiones > E.cupo.libres ? `\n\nSon ${o.peticiones} cambios y hoy quedan ${E.cupo.libres}: se para al llegar al límite y sigues otro día.` : ""))) return;
         try { await api("/api/spotify/aplicar", {lista:o.clave, forzar:f.forzar}); toast("Ordenando…"); pintarSpotify(); }
-        catch (e) { toast(e.message); } }}, "aplicar en Spotify") : ""))));
+        catch (e) { toast(e.message); } }}, "Ordenar") : "";
+    return el("div", {className:"tarjeta"},
+      el("div", {className:"tcab"}, el("b", {className:"tnom"}, nombreLista(o.lista)), el("span", {className:"muted small"}, `${fmt(o.pistas)} canciones`)),
+      el("div", {className:"row small"}, estado,
+        !o.fija && !o.ordenada && o.peticiones != null ? el("span", {className:"muted"}, `${o.peticiones} cambios en Spotify${o.peticiones > (E.cupo ? E.cupo.limite : 500) ? ` (~${dias(o.peticiones)} días)` : ""}`) : "",
+        !o.fija && o.sin_verificar ? el("span", {className:"tag aviso", title:"Fecha de Spotify sin revisar: ordenar las colocaría según esa fecha"}, `${o.sin_verificar} sin verificar`) : "",
+        nAv ? el("span", {className:"tag aviso", title:"Avisos de esta lista en Lo que no cuadra"}, `⚠ ${nAv}`) : ""),
+      el("div", {className:"tacc"}, accion,
+        E.android ? "" : el("button", {className:"mini", onclick: async () => { await navigator.clipboard.writeText(await api("/api/txt?lista=" + encodeURIComponent(o.clave))); toast(`Copiadas ${o.pistas} canciones de ${o.lista}`); }}, "copiar"),
+        E.android ? "" : el("a", {className:"small", href:"/api/txt?lista=" + encodeURIComponent(o.clave), download:o.lista + ".txt"}, "descargar")));
+  }));
   // ordenar todas de una vez (se para sola al llegar al cupo diario y se sigue otro día)
   const pend = E.orden.filter(o => !o.fija && !o.ordenada && !o.en_lista_nueva), total = pend.reduce((s, o) => s + (o.peticiones || 0), 0);
   const sinVer = pend.reduce((s, o) => s + o.sin_verificar, 0), c = E.cupo || {libres:0, limite:500, usadas:0};
@@ -211,26 +226,42 @@ $("#guardarTxt").onclick = async () => { const r = await api("/api/guardar_txt",
 $("#recargar").onclick = () => cargar(true);
 $("#importar").onclick = () => $("#importarArchivo").click();
 $("#importarArchivo").onchange = async ev => {
-  const f = ev.target.files[0]; ev.target.value = "";
-  if (!f) return;
-  toast(`Importando ${f.name}…`);
-  try {
-    const r = await fetch("/api/importar", {method:"POST", headers:{"X-Chronify":"1", "X-Nombre":encodeURIComponent(f.name)}, body:f});
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || r.status);
-    toast(`Importado ${j.nombre}: ${j.listas} listas`); cargar();
-  } catch (e) { toast("No se pudo importar: " + e.message); }
+  const fs = [...ev.target.files]; ev.target.value = "";
+  let listas = false, escuchas = false;
+  const avisos = [];  // uno por archivo; con varios, se enseñan uno detrás de otro
+  for (const f of fs) {  // varios a la vez: los JSON sueltos del historial de Spotify o sus tres zips
+    toast(`Importando ${f.name}…`);
+    try {
+      const r = await fetch("/api/importar", {method:"POST", headers:{"X-Chronify":"1", "X-Nombre":encodeURIComponent(f.name)}, body:f});
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.status);
+      if (j.escuchas == null) { listas = true; avisos.push(`Importado ${j.nombre}: ${j.listas} listas`); continue; }
+      escuchas = true;
+      // qué se ha importado de cada paquete de Spotify (cuenta, historial ampliado, técnico)
+      const partes = [];
+      if (j.nuevas || !j.tecnico) partes.push(`${fmt(j.nuevas)} escuchas nuevas (${fmt(j.total)} en total)`);
+      if (j.biblioteca) partes.push(`biblioteca: ${fmt(j.biblioteca[0])} canciones, ${fmt(j.biblioteca[1])} discos, ${fmt(j.biblioteca[2])} artistas`);
+      if (j.marquee) partes.push(`Marquee: ${fmt(j.marquee)} artistas`);
+      if (j.busquedas) partes.push(`${fmt(j.busquedas)} búsquedas`);
+      if (j.tecnico) partes.push("información técnica: no se usa");
+      avisos.push(`${j.nombre}: ${partes.join(" · ")}`);
+    } catch (e) { avisos.push("No se pudo importar: " + e.message); }
+  }
+  avisos.forEach((m, i) => setTimeout(() => toast(m), i * 2700));
+  if (listas) cargar();
+  if (escuchas) cargarEscuchas();  // en Estadísticas → Tus escuchas
 };
 
 async function editarFecha(p) {
   const f = prompt(`Fecha original de\n${p.t}\n(AAAA, AAAA-MM o AAAA-MM-DD)`, p.fecha || "");
   if (f === null || !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(f.trim())) { if (f !== null) toast("Formato no válido"); return; }
-  await api("/api/fecha", {id:p.id, fecha:f.trim()}); toast("Fecha guardada"); cargar(); if ($("#fechas").classList.contains("on")) cargarFechas();
+  await api("/api/fecha", {id:p.id, fecha:f.trim()}); toast("Fecha guardada"); cargar(); if ($("#fechasBox").open) cargarFechas();
 }
 
 let FECHAS = [];
 async function cargarFechas() {
   FECHAS = await api("/api/fechas?filtro=" + $("#filtro").value);
+  if (!FECHAS.length) return $("#tfechas").replaceChildren(el("tr", {}, el("td", {colSpan:5, className:"muted"}, "✓ Nada que revisar con este filtro.")));
   $("#tfechas").replaceChildren(...FECHAS.slice(0, 1500).map(p => el("tr", {},
     el("td", {}, p.t, el("div", {className:"muted small"}, p.album)),
     el("td", {}, p.fecha || "?"), el("td", {className:"muted small"}, p.fuente + (p.aprox ? " · aprox" : "")),
@@ -265,7 +296,7 @@ async function vigilarMB() {
     const resto = hechos > 2 ? (m.total - m.hechos) * seg / hechos : (m.total - m.hechos) * 3.5;  // ~3 peticiones/canción a 1/s
     $("#mbQueda").textContent = `· quedan ~${Math.max(1, Math.round(resto / 60))} min (puedes usar otras pestañas)`;
   } else { MB_T0 = null; $("#mbQueda").textContent = ""; }
-  $("#mbInd").textContent = m.activo ? `${pct}%` : "";  // indicador en la pestaña Fechas
+  $("#mbInd").textContent = m.activo ? `${pct}%` : "";  // indicador en el título de Fechas por revisar
   pintarMB(m.propuestas);
   if (m.activo) setTimeout(vigilarMB, 1500);
 }
@@ -333,6 +364,11 @@ async function pintarSpotify() {
     : s.conectado && s.cuenta && s.cuenta.error ? el("span", {}, el("span", {className:"tag aviso"}, "conectado, pero sin acceso a la API"),
         el("div", {className:"muted small", style:"margin-top:6px"}, s.cuenta.error))
     : s.conectado ? el("span", {className:"tag ok"}, "conectado") : el("span", {className:"tag"}, "sin conectar"));
+  // el resumen plegado dice lo mismo que el estado de dentro (sin Premium: conectado pero sin API)
+  const sinApi = s.conectado && ((s.cuenta && s.cuenta.error) || s.bloqueado);
+  $("#spResumen").replaceChildren(sinApi ? el("span", {className:"tag aviso"}, "sin acceso a la API")
+    : s.conectado ? el("span", {className:"tag ok"}, "conectado") : "");
+  if (!SP_PLEGADO_HECHO) { SP_PLEGADO_HECHO = true; $("#spBox").open = !!s.conectado && !sinApi; }  // plegada si no está conectada o no sirve
   $("#spConectar").style.display = s.client_id && !s.conectado ? "" : "none";
   $("#spDesconectar").style.display = s.conectado ? "" : "none";
   $("#spProbar").disabled = !s.conectado || s.activo;
@@ -348,7 +384,7 @@ async function pintarSpotify() {
     else { cargar(); if (s.tarea === "cambiar_epoca" || s.tarea === "anadir_a") toast(s.log[s.log.length - 1] ? "Hecho: " + s.log[0] : "Hecho"); }
   }
 }
-let SP_ACTIVO = false, AUTO_LEER = true;
+let SP_ACTIVO = false, AUTO_LEER = true, SP_PLEGADO_HECHO = false;
 
 $("#cidGuardar").onclick = async () => {
   const v = $("#cid").value.trim();
@@ -373,33 +409,71 @@ $("#ghGuardar").onclick = async () => {
 };
 $("#verBuscar").onclick = () => comprobarVersion(true);
 
+// ───────────────────────── Sincronizar ─────────────────────────
+// Un solo recuadro: ¿con qué? (cable, Wi-Fi o copia) y solo los pasos que tocan en este dispositivo (PC, móvil o web).
+const plataforma = () => document.body.classList.contains("web") ? "web" : document.body.classList.contains("android") ? "android" : "pc";
+let SINC_MODO = null;
+const RESULTADO = {cable: null, wifi: null};  // {recibido:[], enviado:[], t}
+function pintarModoSinc() {
+  const plat = plataforma();
+  let modo = SINC_MODO;
+  if (!modo) { try { modo = localStorage.getItem("chronify_sinc_modo"); } catch (e) {} }
+  if (plat === "web") modo = "copia";  // desde el navegador solo se puede con una copia
+  if (!["cable", "wifi", "copia"].includes(modo)) modo = plat === "android" ? "wifi" : "cable";
+  SINC_MODO = modo;
+  $("#sincModos").style.display = plat === "web" ? "none" : "";
+  document.querySelectorAll("#sincModos [data-modo]").forEach(b => b.classList.toggle("on", b.dataset.modo === modo));
+  document.querySelectorAll(".sincPanel").forEach(p => p.classList.toggle("on", p.dataset.modo === modo));
+  // el formulario de conectar: en el PC es el paso 2; en el móvil va plegado bajo «Conectar a otro»
+  const hueco = plat === "android" ? $("#wfHuecoMovil") : $("#wfHuecoPc");
+  if ($("#wfForm").parentElement !== hueco) hueco.append($("#wfForm"));
+  pintarResultado();
+}
+document.querySelectorAll("#sincModos [data-modo]").forEach(b => b.onclick = () => {
+  SINC_MODO = b.dataset.modo;
+  try { localStorage.setItem("chronify_sinc_modo", SINC_MODO); } catch (e) {}
+  pintarModoSinc();
+  if (SINC_MODO === "cable") pintarSinc(true); else if (SINC_MODO === "wifi") pintarWifi();
+});
+// Resultado igual por cable y por Wi-Fi: lo que ha llegado aquí y lo que se ha mandado al otro
+function pintarResultado() {
+  const r = RESULTADO[SINC_MODO], cosas = l => l && l.length ? l.join(", ") : "nada nuevo";
+  const apk = W && W.apk_listo && plataforma() === "android" ? W.apk_listo : null;
+  $("#sincRes").replaceChildren(
+    r ? el("div", {className:"resultado small"}, el("b", {className:"ok"}, "✓ Sincronizado"), el("span", {className:"muted"}, ` ${r.t}`),
+      " · ", el("span", {}, `Recibido: ${cosas(r.recibido)}`), " · ", el("span", {}, `Enviado: ${cosas(r.enviado)}`)) : "",
+    apk ? el("button", {className:"pri grande", style:"margin-top:10px", onclick: () => { location.href = "/android/instalar"; }},
+      `Instalar versión ${apk}`) : "");
+}
+
+// Por cable (solo en el PC): adb con el móvil conectado
 async function pintarSinc(comprobarMovil) {
   let x;
   try { x = await api("/api/sincronizar" + (comprobarMovil ? "?movil=1" : "")); } catch (e) { return; }
-  if (x.android) {  // en el móvil no hay botón: se sincroniza desde el PC
-    $("#sincAhora").style.display = "none";
-    $("#sincAyuda").textContent = "Se sincroniza desde el Chronify del PC: conecta el móvil por USB (con la depuración USB activada) " +
-      "y pulsa allí «Sincronizar con el móvil». Va por el cable: tus datos no salen de tus dispositivos.";
-  }
-  const cambios = u => u && u.length ? u.join(", ") : "nada";
+  if (x.ultima) RESULTADO.cable = {recibido: x.ultima.pc, enviado: x.ultima.movil, t: x.ultima.t};
   $("#sincEstado").replaceChildren(x.activo ? el("span", {className:"tag info"}, x.paso || "sincronizando…")
     : x.error ? el("span", {className:"tag aviso"}, x.error)
-    : x.ultima ? el("span", {}, el("span", {className:"tag ok"}, `sincronizado ${x.ultima.t}`),
-        el("span", {className:"muted"}, ` · al PC: ${cambios(x.ultima.pc)} · al móvil: ${cambios(x.ultima.movil)}`))
-    : el("span", {className:"muted"}, x.motivo ? x.motivo : "todavía no"),
-    !x.activo && x.conectado === false && x.ultima ? el("span", {className:"muted"}, ` · ahora: ${x.motivo}`) : "");
+    : x.conectado === false ? el("span", {className:"muted"}, x.motivo)
+    : x.conectado ? el("span", {className:"tag ok"}, "móvil conectado") : "");
   $("#sincAhora").disabled = x.activo;
+  pintarResultado();
   if (x.activo) { SINC_ACTIVA = true; setTimeout(pintarSinc, 1000); }
-  else if (SINC_ACTIVA) { SINC_ACTIVA = false; if (!x.error) { toast("Sincronizado con el móvil"); cargar(); } }
+  else if (SINC_ACTIVA) { SINC_ACTIVA = false; if (!x.error) { toast("Sincronizado"); cargar(); } }
 }
 let SINC_ACTIVA = false;
 $("#sincAhora").onclick = async () => { try { await api("/api/sincronizar", {}); } catch (e) { toast(e.message); } pintarSinc(); };
-document.querySelector('#nav button[data-s="ajustes"]').addEventListener("click", () => { pintarSinc(true); cargarTusListas(); });  // ¿hay móvil?
+document.querySelector('#nav button[data-s="ajustes"]').addEventListener("click", () => {
+  pintarModoSinc();
+  if (SINC_MODO === "cable" && plataforma() === "pc") pintarSinc(true);  // ¿hay móvil?
+  pintarWifi(); cargarTusListas();
+});
+document.querySelectorAll(".sincRestaurar").forEach(b => b.onclick = () => $("#copiaArchivo").click());
 
 async function comprobarVersion(forzar) {
   let u;
   try { u = await api("/api/actualizacion" + (forzar ? "?forzar=1" : "")); } catch (e) { return; }
   $("#verActual").textContent = "v" + u.actual;
+  $("#verResumen").textContent = u.hay ? `v${u.actual} · hay una versión nueva` : `v${u.actual}`;
   $("#verEstado").replaceChildren(u.error ? el("span", {className:"tag aviso"}, u.error)
     : u.hay ? el("span", {className:"tag ok"}, `hay una versión nueva: v${u.ultima}`)
     : el("span", {className:"tag"}, "tienes la última" + (forzar ? " (comprobado ahora)" : "")));
@@ -443,7 +517,9 @@ async function esperarReinicio(nueva) {  // la instancia nueva arranca en el mis
   }
   toast("No ha vuelto a arrancar: cierra la ventana y abre Chronify con el acceso directo");
 }
-// ───────────────────────── Historial ─────────────────────────
+// ───────────────────────── Historial (Ajustes) ─────────────────────────
+$("#historialBox").addEventListener("toggle", () => { if ($("#historialBox").open) cargarHistorial(); });
+$("#fechasBox").addEventListener("toggle", () => { if ($("#fechasBox").open) cargarFechas(); });
 const TIPOS_HIST = {fecha:"fecha", artista:"país", excepcion:"excepción", spotify:"Spotify", listas:"listas"};
 async function cargarHistorial() {
   const h = await api("/api/historial");
@@ -471,8 +547,8 @@ $("#copiaRestaurar").onclick = () => $("#copiaArchivo").click();
 $("#copiaArchivo").onchange = async ev => {
   const f = ev.target.files[0];
   ev.target.value = "";
-  if (!f || !confirm(`¿Restaurar la copia ${f.name}? Sustituye tus datos actuales de este dispositivo ` +
-    "(fechas, tus listas, excepciones, sesión de Spotify, cachés) por los de la copia.")) return;
+  if (!f || !confirm(`¿Restaurar la copia ${f.name}? SUSTITUYE tus datos actuales de este dispositivo ` +
+    "(fechas, tus listas, excepciones, sesión de Spotify, cachés) por los de la copia: no los junta.")) return;
   try {
     const r = await fetch("/api/copia/restaurar", {method:"POST", headers:{"X-Chronify":"1"}, body:f});
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
@@ -493,57 +569,85 @@ $("#copiaAhora").onclick = async () => {
   pintarCopia();
 };
 
-// ── Ajustes → Tus listas: qué papel tiene cada lista (rules.json) ──
-// Nombres generales (cada uno organiza sus listas a su manera); las claves de rules.json se mantienen por compatibilidad
-const PAPELES = [["", "Normal: se ordena por fecha"], ["mix", "General: une otras listas"], ["base", "Parte de la general"],
-  ["base-libre", "Parte de la general, sin género obligatorio"], ["epoca", "Época (por años)"], ["genero", "Género o estilo"],
-  ["ignorar", "Ignorar: no se lee"]];
-// Canciones que te gustan: Spotify no deja reordenarlas (van por fecha de añadido); como mucho, en una lista nueva
-const PAPELES_LIKED = [["", "Solo lectura: no se toca"], ["nueva", "Ordenar en una lista nueva"], ["ignorar", "Ignorar: no se lee"]];
-let TL = null;
+
+// ───────────────────────── Ajustes → Tus listas (rules.json) ─────────────────────────
+// Papeles con nombres generales; por dentro se guardan con las claves de siempre (mix, idiomas, friki, decadas, generos,
+// ignorar, no_reordenar, solo_lectura, copia_ordenada). Canciones que te gustan es una lista más: la única diferencia es
+// que Spotify no deja reordenarla en su sitio, así que su «ordenar» solo puede ser en una copia.
+const PAPELES = [["", "Normal"], ["mix", "General: reúne otras listas"], ["parte", "Parte de la general"],
+  ["epoca", "Época (años)"], ["genero", "Género o estilo"], ["ignorar", "Ignorar: no se lee"]];
+// Las mismas opciones para todas; en las que Spotify no deja reordenar (Canciones que te gustan) «En su sitio» sale desactivada
+const ORDENAR = [["si", "En su sitio"], ["no", "No, la deja igual"], ["copia", "En una copia nueva"]];
+let TL = null, TL_IGNORADAS = false;
 async function cargarTusListas() {
   try { TL = await api("/api/reglas"); } catch (e) { $("#tlEstado").textContent = "Error: " + e.message; return; }
-  const papel = n => n === TL.mix ? "mix" : TL.idiomas.includes(n) ? (n === TL.friki ? "base-libre" : "base")
-    : n in TL.decadas ? "epoca" : TL.generos.includes(n) ? "genero" : TL.ignorar.includes(n) ? "ignorar" : "";
+  const papel = n => n === TL.mix ? "mix" : TL.idiomas.includes(n) ? "parte" : n in TL.decadas ? "epoca"
+    : TL.generos.includes(n) ? "genero" : TL.ignorar.includes(n) ? "ignorar" : "";
   if (!TL.listas.length) {
-    $("#tlListas").replaceChildren(el("tr", {}, el("td", {colSpan:5, className:"muted"}, "Primero carga tus listas (Resumen).")));
+    $("#tlListas").replaceChildren(vacio("Primero carga tus listas (Ordenar).", "Ir a Ordenar", irAOrdenar));
+    $("#tlResumen").textContent = "";
     return;
   }
+  // las ignoradas no estorban: solo salen si las pides (para dejar de ignorarlas)
+  const ignoradas = TL.listas.filter(l => papel(l.nombre) === "ignorar");
+  const ver_ = $("#tlVerIgnoradas");
+  ver_.hidden = !ignoradas.length;
+  ver_.textContent = TL_IGNORADAS ? "Ocultar las ignoradas" : `Mostrar las ignoradas (${ignoradas.length})`;
+  ver_.onclick = ev => { ev.preventDefault(); TL_IGNORADAS = !TL_IGNORADAS; cargarTusListas(); };
+  const conf = TL.listas.filter(l => papel(l.nombre) && papel(l.nombre) !== "ignorar").length;
+  $("#tlResumen").textContent = conf ? `· ${conf} con papel` : "· sin configurar";
   $("#tlListas").replaceChildren(...TL.listas.map(l => {
-    if (l.solo_lectura) {
-      const sel = el("select", {title:"Spotify no deja reordenar las canciones que te gustan: se pueden ordenar en una lista nueva"},
-        ...PAPELES_LIKED.map(([v, t]) => el("option", {value:v}, t)));
-      sel.value = TL.ignorar.includes(l.nombre) ? "ignorar" : TL.liked_ordenar ? "nueva" : "";
-      const tr = el("tr", {}, el("td", {}, l.nombre === "Liked_Songs" ? "Canciones que te gustan" : l.nombre),
-        el("td", {}, l.n == null ? "—" : fmt(l.n)), el("td", {colSpan:3}, sel));
-      tr._leer = () => ({nombre:l.nombre, papel:sel.value === "ignorar" ? "ignorar" : "", liked:sel.value});
-      return tr;
-    }
     const sel = el("select", {}, ...PAPELES.map(([v, t]) => el("option", {value:v}, t)));
     sel.value = papel(l.nombre);
     const rango = TL.decadas[l.nombre] || [null, null];
-    const desde = el("input", {type:"number", placeholder:"desde", value:rango[0] ?? "", style:"width:80px"});
-    const hasta = el("input", {type:"number", placeholder:"hasta", value:rango[1] ?? "", style:"width:80px"});
-    const anios = el("span", {}, desde, " – ", hasta);
-    const fija = el("input", {type:"checkbox", checked:TL.no_reordenar.includes(l.nombre)});
-    const ver = () => { anios.style.visibility = sel.value === "epoca" ? "visible" : "hidden"; };
-    sel.onchange = () => { ver(); if (sel.value === "mix") [...$("#tlListas").querySelectorAll("select")].forEach(s => { if (s !== sel && s.value === "mix") s.value = ""; }); };
+    const desde = el("input", {type:"number", placeholder:"desde", value:rango[0] ?? ""});
+    const hasta = el("input", {type:"number", placeholder:"hasta", value:rango[1] ?? ""});
+    const anios = el("span", {className:"row", style:"gap:6px"}, "Años", desde, "–", hasta);
+    const libre = el("input", {type:"checkbox", className:"tlLibre", checked: l.nombre === TL.friki && TL.idiomas.includes(l.nombre),
+      onchange: () => { if (libre.checked) document.querySelectorAll(".tlLibre").forEach(c => { if (c !== libre) c.checked = false; }); }});
+    const libreEt = el("label", {className:"small", title:"Sus canciones no tienen por qué estar en una lista de género ni de época"},
+      libre, " sin exigir género ni época");
+    const ord = el("select", {title:"Si Chronify la ordena por fecha, y cómo"}, ...ORDENAR.map(([v, t]) =>
+      el("option", {value:v, disabled: v === "si" && !l.en_su_sitio, title: v === "si" && !l.en_su_sitio ? "Spotify no deja reordenarla" : ""}, t)));
+    ord.value = TL.copia_ordenada.includes(l.nombre) ? "copia"
+      : !l.en_su_sitio || TL.no_reordenar.includes(l.nombre) || TL.solo_lectura.includes(l.nombre) ? "no" : "si";
+    const extra = el("div", {className:"tlExtra"}, anios, libreEt);
+    const ver = () => {
+      anios.style.display = sel.value === "epoca" ? "" : "none";
+      libreEt.style.display = sel.value === "parte" ? "" : "none";
+      extra.style.display = sel.value === "epoca" || sel.value === "parte" ? "" : "none";
+      ord.disabled = sel.value === "ignorar";
+    };
+    sel.onchange = () => { ver(); if (sel.value === "mix") $("#tlListas").querySelectorAll(".tlFila").forEach(f => { if (f._papel && f._papel !== sel && f._papel.value === "mix") { f._papel.value = ""; f._ver(); } }); };
     ver();
-    const tr = el("tr", {}, el("td", {}, l.nombre), el("td", {}, l.n == null ? "—" : fmt(l.n)), el("td", {}, sel), el("td", {}, anios), el("td", {}, fija));
-    tr._leer = () => ({nombre:l.nombre, papel:sel.value, desde:desde.value, hasta:hasta.value, fija:fija.checked});
-    return tr;
+    const fila = el("div", {className:"tlFila"},
+      el("div", {className:"tlNombre", title:l.nombre}, nombreLista(l.nombre), el("small", {}, l.n == null ? "" : fmt(l.n))), sel, ord, extra);
+    fila.hidden = papel(l.nombre) === "ignorar" && !TL_IGNORADAS;
+    fila._papel = sel; fila._ver = ver;
+    fila._leer = () => ({nombre:l.nombre, papel:sel.value, desde:desde.value, hasta:hasta.value, libre:libre.checked, ordenar:ord.value});
+    return fila;
   }));
-  const vacio = !TL.mix && !TL.idiomas.length && !Object.keys(TL.decadas).length && !TL.generos.length;
-  $("#tlEstado").textContent = vacio ? "Sin configurar: se puede ordenar cualquier lista, pero no se comprueba nada entre listas." : "";
+  $("#tlGuardar").className = "";  // pasa a principal al cambiar algo
+  const sinNada = !TL.mix && !TL.idiomas.length && !Object.keys(TL.decadas).length && !TL.generos.length;
+  $("#tlEstado").textContent = sinNada ? "Sin configurar: se ordena cualquier lista, pero no se comprueba nada entre listas." : "";
 }
+$("#tlListas").addEventListener("change", () => { $("#tlGuardar").className = "pri"; });
+$("#tlListas").addEventListener("input", () => { $("#tlGuardar").className = "pri"; });
 $("#tlGuardar").onclick = async () => {
-  const filas = [...$("#tlListas").querySelectorAll("tr")].filter(tr => tr._leer).map(tr => tr._leer());
+  const filas = [...$("#tlListas").querySelectorAll(".tlFila")].filter(f => f._leer).map(f => f._leer());
   const de = p => filas.filter(f => f.papel === p).map(f => f.nombre);
-  const cuerpo = {liked_ordenar:filas.some(f => f.liked === "nueva"),
-    mix:(filas.find(f => f.papel === "mix") || {}).nombre || "", idiomas:[...de("base"), ...de("base-libre")],
-    friki:de("base-libre")[0] || "", generos:de("genero"), ignorar:de("ignorar"), no_reordenar:filas.filter(f => f.fija).map(f => f.nombre),
-    decadas:Object.fromEntries(filas.filter(f => f.papel === "epoca").map(f => [f.nombre, [f.desde || null, f.hasta || null]]))};
-  if (de("base-libre").length > 1) return toast("Solo una lista puede ir sin género obligatorio");
+  const activas = filas.filter(f => f.papel !== "ignorar"), vistas = new Set(filas.map(f => f.nombre));
+  const cuerpo = {
+    mix:(filas.find(f => f.papel === "mix") || {}).nombre || "", idiomas:de("parte"),
+    friki:(filas.find(f => f.papel === "parte" && f.libre) || {}).nombre || "", generos:de("genero"), ignorar:de("ignorar"),
+    decadas:Object.fromEntries(filas.filter(f => f.papel === "epoca").map(f => [f.nombre, [f.desde || null, f.hasta || null]])),
+    copia_ordenada:activas.filter(f => f.ordenar === "copia").map(f => f.nombre),
+    // «no»: las de solo lectura siguen así; las demás conservan su orden (no_reordenar)
+    no_reordenar:activas.filter(f => f.ordenar === "no" && !TL.solo_lectura.includes(f.nombre)).map(f => f.nombre),
+    solo_lectura:TL.solo_lectura.filter(n => !vistas.has(n) || (filas.find(f => f.nombre === n) || {}).ordenar !== "si")};
+  // las ignoradas conservan cómo se ordenaban (por si dejas de ignorarlas)
+  for (const n of TL.no_reordenar) if (de("ignorar").includes(n)) cuerpo.no_reordenar.push(n);
+  for (const n of TL.copia_ordenada) if (de("ignorar").includes(n)) cuerpo.copia_ordenada.push(n);
   try {
     const r = await api("/api/reglas", cuerpo);
     toast("Guardado");
@@ -555,14 +659,18 @@ $("#tlGuardar").onclick = async () => {
   } catch (e) { toast(e.message); }
 };
 
-// ── bienvenida (primera vez) e idioma ──
-$("#bvImportar").onclick = () => $("#importarArchivo").click();
-const irA = (s, foco) => { document.querySelector(`#nav button[data-s="${s}"]`).click(); if (foco) setTimeout(() => $(foco).scrollIntoView({block:"start"}), 50); };
-$("#bvSpotify").onclick = () => irA("ajustes", "#cid");
-$("#bvListas").onclick = () => irA("ajustes", "#tusListas");
+// ── ir a otra pestaña (y abrir lo plegado donde está lo que se busca) ──
+const irA = (s, foco) => {
+  document.querySelector(`#nav button[data-s="${s}"]`).click();
+  if (!foco) return;
+  const x = $(foco), d = x && (x.tagName === "DETAILS" ? x : x.closest("details"));
+  if (d && !d.open) d.open = true;
+  setTimeout(() => x && x.scrollIntoView({block:"start"}), 50);
+};
+document.querySelectorAll(".irTusListas").forEach(a => a.onclick = ev => { ev.preventDefault(); irA("ajustes", "#tusListas"); });
 document.querySelectorAll(".selIdioma").forEach(s => { s.value = IDIOMA; s.onchange = () => cambiarIdioma(s.value); });
 
-// ── guía de inicio: 4 pasos la primera vez en cada dispositivo; se puede volver a ver desde Ajustes ──
+// ── guía de inicio: la primera vez en cada dispositivo; se puede volver a ver desde Ajustes → Acerca de ──
 let GUIA = 0;
 const PASOS_GUIA = document.querySelectorAll("#guia .gpaso").length;
 function pintarGuia() {
@@ -580,6 +688,7 @@ function cerrarGuia() {
 $("#gSig").onclick = () => { if (GUIA === PASOS_GUIA - 1) return cerrarGuia(); GUIA++; pintarGuia(); };
 $("#gAtras").onclick = () => { GUIA = Math.max(0, GUIA - 1); pintarGuia(); };
 $("#gSaltar").onclick = ev => { ev.preventDefault(); cerrarGuia(); };
+$("#gImportar").onclick = () => { cerrarGuia(); irA("ordenar"); $("#importarArchivo").click(); };
 $("#verGuia").onclick = () => abrirGuia(0);
 document.querySelectorAll("#guia [data-idioma]").forEach(b => b.onclick = () => {
   if (b.dataset.idioma !== IDIOMA) { try { sessionStorage.setItem("chronify_guia_abierta", "1"); } catch (e) {} cambiarIdioma(b.dataset.idioma); }
@@ -596,6 +705,14 @@ const masNueva = (a, b) => { const x = tuplaVersion(a), y = tuplaVersion(b); for
 function textoConNegritas(t) {  // **así** → <b> (sin innerHTML)
   return t.replace(/`/g, "").split("**").map((trozo, i) => i % 2 ? el("b", {}, trozo) : trozo.replace(/\*([^*]+)\*/g, "$1"));
 }
+function pintarNovedades(lista, actual) {
+  $("#nvTitulo").textContent = traducirTexto(`Novedades de la versión ${actual}`);
+  $("#nvLista").replaceChildren(...lista.slice(0, 4).flatMap(v => [
+    lista.length > 1 ? el("h4", {}, `v${v.version}` + (v.fecha ? ` · ${v.fecha}` : "")) : "",
+    v.intro ? el("p", {className:"muted small", style:"margin:0 0 6px"}, v.intro) : "",
+    el("ul", {}, ...v.puntos.map(p => el("li", {}, ...textoConNegritas(p))))]));
+  $("#novedades").classList.add("on");
+}
 async function mostrarNovedades() {
   let actual;
   try { actual = (await api("/api/version")).version; } catch (e) { return; }
@@ -604,55 +721,65 @@ async function mostrarNovedades() {
   if (!vista || !masNueva(actual, vista) || $("#guia").classList.contains("on")) return;  // instalación nueva: ya está la guía
   let lista;
   try { lista = await api(`/api/novedades?desde=${encodeURIComponent(vista)}&idioma=${IDIOMA}`); } catch (e) { return; }
-  if (!lista.length) return;
-  $("#nvTitulo").textContent = traducirTexto(`Novedades de la versión ${actual}`);
-  $("#nvLista").replaceChildren(...lista.slice(0, 4).flatMap(v => [
-    lista.length > 1 ? el("h4", {}, `v${v.version}` + (v.fecha ? ` · ${v.fecha}` : "")) : "",
-    v.intro ? el("p", {className:"muted small", style:"margin:0 0 6px"}, v.intro) : "",
-    el("ul", {}, ...v.puntos.map(p => el("li", {}, ...textoConNegritas(p))))]));
-  $("#novedades").classList.add("on");
+  if (lista.length) pintarNovedades(lista, actual);
 }
 $("#nvCerrar").onclick = () => $("#novedades").classList.remove("on");
+$("#verNovedades").onclick = async () => {  // Acerca de: las de esta versión
+  try {
+    const actual = (await api("/api/version")).version;
+    const lista = await api(`/api/novedades?desde=0.0.0&idioma=${IDIOMA}`);  // de la más nueva a la más vieja
+    if (lista.length) pintarNovedades(lista.slice(0, 1), actual);
+  } catch (e) { toast(e.message); }
+};
 mostrarNovedades();
 
-// ── sincronizar por Wi-Fi (core/wifi.py): uno espera con dirección + código, el otro conecta ──
-let WIFI_VIGILAR = false;
+// ── sincronizar por Wi-Fi (core/wifi.py): uno recibe (enseña un código), el otro conecta escribiéndolo ──
+let W = null, WIFI_VIGILAR = false, WIFI_DIR = false, MULTICAST = false;
 async function pintarWifi() {
   let w;
-  try { w = await api("/api/wifi"); } catch (e) { return; }
-  if (w.web) { $("#wifiBox").style.display = "none"; return; }
-  $("#wfEsperar").textContent = traducirTexto(w.esperando ? "Cancelar" : "Esperar conexión (2 min)");
-  $("#wfEsperar").className = w.esperando ? "" : "pri";
-  $("#wfEspera").replaceChildren(w.esperando ? el("div", {className:"codigoWifi"},
-    el("div", {}, el("span", {className:"muted small"}, "Dirección"), el("b", {}, w.direccion)),
-    el("div", {}, el("span", {className:"muted small"}, "Código"), el("b", {}, w.codigo)),
-    el("div", {className:"muted small"}, traducirTexto(`Escríbelos en el otro dispositivo · quedan ${w.quedan} s`))) : "");
+  try { w = W = await api("/api/wifi"); } catch (e) { return; }
+  if (w.web) return;
+  if (window.ChronifyAndroid && window.ChronifyAndroid.multicast && MULTICAST !== !!w.esperando) {
+    MULTICAST = !!w.esperando;  // para oír al otro cuando busca este móvil en la red
+    try { window.ChronifyAndroid.multicast(MULTICAST); } catch (e) {}
+  }
+  if (w.resultado) RESULTADO.wifi = {recibido: w.resultado.aqui, enviado: w.resultado.alli, t: w.resultado.t};
+  if (w.resultado && w.resultado.direccion) { try { localStorage.setItem("chronify_wifi_dir", w.resultado.direccion); } catch (e) {} }
+  // recibiendo: lo que hay que escribir en el otro, en grande
+  $("#wfRecibiendo").replaceChildren(w.esperando ? el("div", {className:"recibiendo"},
+    el("div", {}, "En el otro dispositivo pulsa Conectar a otro y escribe:"),
+    el("div", {className:"row", style:"margin-top:6px"}, el("span", {className:"muted"}, "Código"), el("span", {className:"codigo"}, w.codigo)),
+    el("div", {className:"muted small", style:"margin-top:4px"}, el("span", {}, `Dirección ${w.direccion} (solo si hace falta)`), " · ",
+      el("span", {}, `quedan ${w.quedan} s`)),
+    el("button", {style:"margin-top:10px", onclick: async () => { await api("/api/wifi/parar", {}).catch(() => {}); pintarWifi(); }}, "Cancelar")) : "");
+  document.querySelectorAll(".wfRecibir").forEach(b => { b.disabled = w.conectando; b.style.display = w.esperando ? "none" : ""; });
   $("#wfConectar").disabled = w.conectando || w.esperando;
-  const res = w.resultado;
+  if (w.pedir_direccion && !WIFI_DIR) verDireccion();
   $("#wfEstado").replaceChildren(
     w.conectando ? el("span", {className:"tag info"}, "Sincronizando…") : "",
     w.log.length && (w.conectando || w.error) ? el("pre", {className:"muted small", style:"white-space:pre-wrap;margin:6px 0 0"}, w.log.join("\n")) : "",
-    w.error ? el("div", {className:"error"}, w.error) : "",
-    res && !w.conectando ? el("div", {}, el("span", {className:"tag ok"}, "Sincronizado"), ` ${res.t} · `,
-      traducirTexto(`aquí: ${res.aqui.length ? res.aqui.join(", ") : "nada nuevo"} · allí: ${res.alli.length ? res.alli.join(", ") : "nada nuevo"}`)) : "",
-    w.apk_listo && E && E.android ? el("div", {style:"margin-top:8px"}, el("button", {className:"pri", onclick: () => { location.href = "/android/instalar"; }},
-      traducirTexto(`Instalar Chronify v${w.apk_listo}`))) : "");
+    w.error ? el("div", {className: w.pedir_direccion ? "aviso" : "error"}, w.error) : "");
+  pintarResultado();
   const vivo = w.esperando || w.conectando;
   if (vivo) { WIFI_VIGILAR = true; setTimeout(pintarWifi, 1000); }
-  else if (WIFI_VIGILAR) { WIFI_VIGILAR = false; if (res) { cargar(); toast(traducirTexto("Sincronizado por Wi-Fi")); } }
+  else if (WIFI_VIGILAR) { WIFI_VIGILAR = false; if (w.resultado) { cargar(); toast(traducirTexto("Sincronizado por Wi-Fi")); } }
 }
-$("#wfEsperar").onclick = async () => {
-  try {
-    const w = await api("/api/wifi");
-    await api(w.esperando ? "/api/wifi/parar" : "/api/wifi/esperar", {});
-  } catch (e) { toast(e.message); }
+function verDireccion() {  // no se encontró el otro en la red (o se prefiere escribirla): campo de dirección
+  WIFI_DIR = true;
+  $("#wfDir").style.display = "";
+  $("#wfDirVer").style.display = "none";
+  try { if (!$("#wfDir").value) $("#wfDir").value = localStorage.getItem("chronify_wifi_dir") || ""; } catch (e) {}
+}
+$("#wfDirVer").onclick = ev => { ev.preventDefault(); verDireccion(); $("#wfDir").focus(); };
+document.querySelectorAll(".wfRecibir").forEach(b => b.onclick = async () => {
+  try { await api("/api/wifi/esperar", {}); } catch (e) { toast(e.message); }
   pintarWifi();
-};
+});
 $("#wfConectar").onclick = async () => {
-  const direccion = $("#wfDir").value.trim(), codigo = $("#wfCodigo").value.trim();
-  try { localStorage.setItem("chronify_wifi_dir", direccion); } catch (e) {}
+  const direccion = WIFI_DIR ? $("#wfDir").value.trim() : "", codigo = $("#wfCodigo").value.trim();
+  if (direccion) { try { localStorage.setItem("chronify_wifi_dir", direccion); } catch (e) {} }
   try { await api("/api/wifi/conectar", {direccion, codigo}); $("#wfCodigo").value = ""; } catch (e) { toast(e.message); }
   pintarWifi();
 };
-try { $("#wfDir").value = localStorage.getItem("chronify_wifi_dir") || ""; } catch (e) {}
-document.querySelector('#nav button[data-s="ajustes"]').addEventListener("click", pintarWifi);
+$("#wfCodigo").addEventListener("keydown", ev => { if (ev.key === "Enter") $("#wfConectar").click(); });
+pintarModoSinc();

@@ -8,7 +8,8 @@ El Chronify del PC redirige un puerto al móvil (`adb forward`), abre la app del
 
 Fusión: fechas.json → por canción gana el cambio más reciente (campo `m`; sin él, la fuente más fiable y si no
 lo de este lado); rules.json → lo de aquí + claves nuevas, excepciones unidas; artistas.json y cachés de
-MusicBrainz/ListenBrainz → unión; listas guardadas de Crear lista → por nombre, la más reciente; cupo de Spotify → todas las escrituras de los dos (el límite es por app).
+MusicBrainz/ListenBrainz → unión; listas guardadas de Crear lista → por nombre, la más reciente; cupo de Spotify → todas las escrituras de los dos (el límite es por app);
+historial de escuchas (core/escuchas.py) → unión por (hora, canción), comprimido y solo si el otro no tiene ya lo mismo.
 """
 import json
 import os
@@ -18,13 +19,15 @@ import time
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from core import actualizar, artistas, config, crear
+from core import actualizar, artistas, config, crear, escuchas
 
 PAQUETE = "com.anxobt.chronify"
 PUERTO_MOVIL = 8766
 PUERTO_LOCAL = 8781  # en el PC, redirigido al 8766 del móvil
 ESTADO = "sincro.json"
-CACHES = (artistas.CACHE, artistas.AREAS, artistas.OYENTES, "musicbrainz.json")
+CACHES = (artistas.CACHE, artistas.AREAS, artistas.OYENTES, "musicbrainz.json",
+          "imagenes_spotify.json",  # portadas/fotos del resumen del año: así el otro no las vuelve a pedir
+          "previews.json")  # fragmentos de música del resumen del año (core/previews.py)
 CUPO = "spotify_cupo.json"
 
 
@@ -75,7 +78,8 @@ def datos():
             "ajustes": {"SPOTIFY_CLIENT_ID": config.env("SPOTIFY_CLIENT_ID")},
             "estado": {n: config.cache_json(n) for n in ESTADOS},
             "historial": _historial(), "fotos": _fotos(),
-            "guardadas": crear._guardadas_crudas()}  # listas guardadas de Crear lista (en el móvil no hay txt)
+            "guardadas": crear._guardadas_crudas(),  # listas guardadas de Crear lista (en el móvil no hay txt)
+            "escuchas": escuchas.para_sincro()}  # historial de escuchas: comprimido, con su huella
 
 
 # Estado que se comparte: sesión de Spotify, prueba de "mover conserva la fecha", bloqueo, lo pendiente de
@@ -139,7 +143,14 @@ def recibir(otro):
     for n, v in (otro.get("caches") or {}).items():
         if n in CACHES:
             c = config.cache_json(n)
-            junta = {**v, **c}
+            if n == "imagenes_spotify.json":  # un dato real gana a "no hay" (core/imagenes.py)
+                from core import imagenes
+                junta = imagenes.fusionar(c, v)
+            elif n == "previews.json":
+                from core import previews
+                junta = previews.fusionar(c, v)
+            else:
+                junta = {**v, **c}
             if junta != c:
                 config.save_cache(n, junta)
                 if "cachés" not in cambios:
@@ -169,6 +180,8 @@ def recibir(otro):
     if gj != g:
         config.save_cache(crear.GUARDADAS, gj)
         cambios.append("listas guardadas")
+    if escuchas.recibir(otro.get("escuchas")):
+        cambios.append("escuchas")
     # historial (por uid, en orden) y fotos mensuales
     from core import historial
     lineas = _historial()
@@ -312,10 +325,11 @@ def sincronizar_movil(log=print):
     _abrir_app(log)
     instalada = _instalar_si_nueva(log)
     log("Leyendo los datos del móvil…")
-    del_movil = _movil("/api/sincro/datos")
+    del_movil = _movil("/api/sincro/datos?escuchas=" + escuchas.cargar().huella())  # sin historial si ya es igual
     aqui = recibir(del_movil)
     log("Pasando los datos al móvil…")
-    alli = _movil("/api/sincro/datos", json.dumps(datos()).encode(), {"Content-Type": "application/json"}).get("cambios", [])
+    mios = escuchas.aligerar(datos(), ((del_movil or {}).get("escuchas") or {}).get("huella"))
+    alli = _movil("/api/sincro/datos", json.dumps(mios).encode(), {"Content-Type": "application/json"}).get("cambios", [])
     p, mtime = zip_reciente()
     zm = del_movil.get("zip") or 0
     if p and mtime > zm + 1:

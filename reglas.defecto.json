@@ -66,7 +66,7 @@
   "ignorar": [
     "Saved_Albums"
   ],
-  "liked_ordenar": false,
+  "copia_ordenada": [],
   "solo_lectura": [
     "Liked_Songs"
   ],
