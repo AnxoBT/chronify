@@ -32,11 +32,11 @@
     </td>
     <td width="33%" valign="top">
       <h3>➕ Create</h3>
-      Builds new playlists from your songs by genre and/or years (e.g. 80s rock), without duplicates and already sorted by real date. Save them to rebuild them later.
+      Builds new playlists from the playlists you pick (one, several or all), filtered by genre and/or era: years or decades (e.g. 80s rock). No duplicates, already sorted by real date. Save them to rebuild them later.
     </td>
     <td width="33%" valign="top">
       <h3>📊 Statistics</h3>
-      Your music in numbers: world map of your artists, years and decades, top artists, genres, mood, tempo, albums, and your year in review as full-screen stories.
+      Your music in numbers: world map of your artists, years and decades, top artists, genres, mood, tempo, albums, what you really listen to (from your Spotify data download) and your year in review as full-screen stories, with covers and music.
     </td>
   </tr>
 </table>
@@ -44,20 +44,24 @@
 > The interface is in English and Spanish: it follows your system language and can be changed in Settings.
 
 <p align="center">
-  <img src="docs/screenshots/en_summary.png" width="32%" alt="Summary">
-  <img src="docs/screenshots/en_checks.png" width="32%" alt="Checks">
-  <img src="docs/screenshots/en_sort.png" width="32%" alt="Sort">
+  <img src="docs/screenshots/en_summary.png" width="32%" alt="Sort: your playlists">
+  <img src="docs/screenshots/en_checks.png" width="32%" alt="Sort: what doesn't add up">
+  <img src="docs/screenshots/en_sort.png" width="32%" alt="Sort: each playlist">
 </p>
 <p align="center">
+  <img src="docs/screenshots/en_dates.png" width="32%" alt="Sort: dates to review">
   <img src="docs/screenshots/en_create.png" width="32%" alt="Create playlist">
-  <img src="docs/screenshots/en_dates.png" width="32%" alt="Dates">
-  <img src="docs/screenshots/en_stats.png" width="32%" alt="Statistics: world map">
+  <img src="docs/screenshots/en_lists.png" width="32%" alt="Settings: your playlists">
 </p>
 <p align="center">
-  <img src="docs/screenshots/en_year.png" width="32%" alt="Year in review">
-  <img src="docs/screenshots/en_albums.png" width="32%" alt="Album statistics">
+  <img src="docs/screenshots/en_stats.png" width="32%" alt="Statistics: world map">
+  <img src="docs/screenshots/en_year.png" width="32%" alt="Statistics: year in review">
+  <img src="docs/screenshots/en_albums.png" width="32%" alt="Statistics: albums">
 </p>
-<p align="center"><sub>Screenshots made with sample playlists of well-known songs.</sub></p>
+<p align="center">
+  <img src="docs/screenshots/en_listens.png" width="32%" alt="Statistics: your listening">
+</p>
+<p align="center"><sub>Screenshots made with sample playlists and a sample listening history of well-known songs.</sub></p>
 
 <details>
 <summary><b>Animations (GIF)</b></summary>
@@ -73,12 +77,14 @@
 
 ### Features
 
+- **Four tabs, one per job**: **Sort** (your playlists, what doesn't add up, each playlist with its status
+  and button, dates to review), **Create**, **Statistics** and **Settings** (your playlists, sync, backup, history)
 - **Sort by real date** any playlist: copy-paste a list into Spotify desktop, or (Premium) apply it through
   the Spotify API, which *moves* songs without deleting them, so your "date added" is kept
 - **Checks**: duplicates, the same song saved twice from different editions, live versions, remixes,
   compilations and barely-played copies (with a button to swap them for the main one)
-- **Your playlists** (optional): a mix made of other playlists, eras with year ranges, genres, playlists
-  never to reorder, playlists to ignore. Suggestions and one-tap fixes ("add to…", "move to…")
+- **Your playlists** (optional, Settings): what each playlist is (general, part of the general one, era with its years,
+  genre, ignore) and how it is sorted (in place, not at all, or into a new copy). Liked Songs is one more playlist. Suggestions and one-tap fixes ("add to…", "move to…")
 - **Liked Songs** can't be reordered in Spotify, but you can get them sorted by real date into a new playlist (one tap)
 - **Create playlist** from your songs by genre and/or years (e.g. 80s rock): pick the source playlists, genre families
   that unfold into subgenres, and a year range or decades. No duplicates, sorted by real date. Songs with no Spotify
@@ -87,9 +93,17 @@
 - **Statistics**: map, years, decades, artists, solo/groups, genres, mood, tempo, keys, popularity,
   length, niche artists (ListenBrainz listeners), monthly evolution
 - **Year in review**: what you added each year as full-screen stories (tap to go on, hold to pause): new artists,
-  your genre, artist and song of the year, strongest month, new countries and genres, and your profile of the year
+  your genre, artist and song of the year, your albums, strongest month, new countries and genres, and your profile of the year.
+  With real album covers and artist photos (from Spotify's public links, no account needed) and a 30-second clip of
+  music on every screen (mute button on top). The last card can be saved as an image to share
+- **Your listening**: import the free *Download your data* packages from Spotify (Account → Privacy) and see what you
+  really play: hours per year, month, day and hour, top songs, artists and albums, longest streak, discoveries, what you
+  skip, where you listen, podcasts apart, and how it compares with your playlists (played a lot but not saved, saved but
+  never played). The three packages work (extended history, account data; the technical one is not used). Only what
+  the statistics need is kept: never your IP, device, email or payments
 - **History** with undo, **backup** and restore (also to move your data between devices)
-- **Sync PC ↔ phone** over USB or **over Wi-Fi** at home (a one-time code, everything encrypted). The newest
+- **Sync PC ↔ phone** over USB or **over Wi-Fi** at home: the device that connects finds the other one on its own and
+  you only type a one-time code (everything encrypted). The newest
   Exportify zip goes to the other side, whichever device you imported it on
 - **What's new**: after an update, a short summary of the changes ([CHANGELOG.en.md](CHANGELOG.en.md))
 - Swipe left/right on the phone to change tab
@@ -155,8 +169,11 @@ couple of days.
 
 ### Privacy
 
-- No account, no server, no tracking. Chronify only talks to Spotify (your own app), MusicBrainz, ListenBrainz and
-  GitHub (update check), straight from your device.
+- No account, no server, no tracking. Chronify only talks to Spotify (your own app, and its public links for covers
+  and photos), MusicBrainz, ListenBrainz, the iTunes search (30-second clips for the year in review) and GitHub
+  (update check), straight from your device. Only song and artist ids or names are sent.
+- Your listening history is imported on your device and only what the statistics need is kept (no IP, device, email
+  or payments); the original zip is never stored.
 - Your playlists, settings, corrections and Spotify session never leave your device. The backup zip contains
   them, so don't share it.
 - Your dates, corrected countries and MusicBrainz lookups are not in the repo or the releases: only on your devices.
@@ -204,7 +221,8 @@ The web version is published to GitHub Pages by `.github/workflows/web.yml` on e
 
 [Pyodide](https://pyodide.org) (MPL-2.0) · map from [Natural Earth](https://www.naturalearthdata.com) (public domain) ·
 dates and artists from [MusicBrainz](https://musicbrainz.org) (CC0) · listeners from
-[ListenBrainz](https://listenbrainz.org) · playlist export by [Exportify](https://exportify.app). Not affiliated with
+[ListenBrainz](https://listenbrainz.org) · 30-second clips from the iTunes Search API · playlist export by
+[Exportify](https://exportify.app). Not affiliated with
 Spotify.
 
 ### License
@@ -232,30 +250,34 @@ released under the same licence, with its source code.
     </td>
     <td width="33%" valign="top">
       <h3>➕ Crear</h3>
-      Crea listas nuevas con tus canciones por género y/o años (p. ej. rock de los 80), sin repetidas y ya ordenadas por fecha real. Guárdalas para rehacerlas cuando quieras.
+      Crea listas nuevas a partir de las listas que elijas (una, varias o todas), filtrando por género y/o época: años o décadas (p. ej. rock de los 80). Sin repetidas y ya ordenadas por fecha real. Guárdalas para rehacerlas cuando quieras.
     </td>
     <td width="33%" valign="top">
       <h3>📊 Estadísticas</h3>
-      Tu música en cifras: mapa del mundo de tus artistas, años y décadas, artistas, géneros, ánimo, ritmo, discos y el resumen de tu año en historias a pantalla completa.
+      Tu música en cifras: mapa del mundo de tus artistas, años y décadas, artistas, géneros, ánimo, ritmo, discos, lo que escuchas de verdad (con los datos que te da Spotify) y el resumen de tu año en historias a pantalla completa, con portadas y música.
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="docs/screenshots/es_summary.png" width="32%" alt="Resumen">
-  <img src="docs/screenshots/es_checks.png" width="32%" alt="Comprobaciones">
-  <img src="docs/screenshots/es_sort.png" width="32%" alt="Ordenar">
+  <img src="docs/screenshots/es_summary.png" width="32%" alt="Ordenar: tus listas">
+  <img src="docs/screenshots/es_checks.png" width="32%" alt="Ordenar: lo que no cuadra">
+  <img src="docs/screenshots/es_sort.png" width="32%" alt="Ordenar: cada lista">
 </p>
 <p align="center">
+  <img src="docs/screenshots/es_dates.png" width="32%" alt="Ordenar: fechas por revisar">
   <img src="docs/screenshots/es_create.png" width="32%" alt="Crear lista">
-  <img src="docs/screenshots/es_dates.png" width="32%" alt="Fechas">
-  <img src="docs/screenshots/es_stats.png" width="32%" alt="Estadísticas: mapa del mundo">
+  <img src="docs/screenshots/es_lists.png" width="32%" alt="Ajustes: tus listas">
 </p>
 <p align="center">
-  <img src="docs/screenshots/es_year.png" width="32%" alt="Resumen del año">
-  <img src="docs/screenshots/es_albums.png" width="32%" alt="Estadísticas de discos">
+  <img src="docs/screenshots/es_stats.png" width="32%" alt="Estadísticas: mapa del mundo">
+  <img src="docs/screenshots/es_year.png" width="32%" alt="Estadísticas: resumen del año">
+  <img src="docs/screenshots/es_albums.png" width="32%" alt="Estadísticas: discos">
 </p>
-<p align="center"><sub>Capturas hechas con listas de ejemplo de canciones conocidas.</sub></p>
+<p align="center">
+  <img src="docs/screenshots/es_listens.png" width="32%" alt="Estadísticas: tus escuchas">
+</p>
+<p align="center"><sub>Capturas hechas con listas y un historial de escuchas de ejemplo con canciones conocidas.</sub></p>
 
 <details>
 <summary><b>Animaciones (GIF)</b></summary>
@@ -271,12 +293,14 @@ released under the same licence, with its source code.
 
 ### Funciones
 
+- **Cuatro pestañas, una por función**: **Ordenar** (tus listas, lo que no cuadra, cada lista con su estado y su
+  botón, fechas por revisar), **Crear**, **Estadísticas** y **Ajustes** (tus listas, sincronizar, copia, historial)
 - **Ordenar por fecha real** cualquier lista: copiar y pegar en Spotify del PC o (Premium) aplicarlo por la API de
   Spotify, que *mueve* las canciones sin borrarlas y conserva la fecha en que las añadiste
 - **Comprobaciones**: repetidas, la misma canción guardada dos veces de ediciones distintas, directos, remixes,
   recopilatorios y copias poco escuchadas (con botón para cambiarlas por la principal)
-- **Tus listas** (opcional): un Mix formado por otras listas, épocas con sus años, géneros, listas que no se
-  reordenan nunca, listas a ignorar. Sugerencias y arreglos con un toque ("añadir a…", "mover a…")
+- **Tus listas** (opcional, en Ajustes): qué es cada lista (general, parte de la general, época con sus años, género,
+  ignorar) y cómo se ordena (en su sitio, no, o en una copia nueva). Canciones que te gustan es una lista más. Sugerencias y arreglos con un toque ("añadir a…", "mover a…")
 - **Canciones que te gustan**: Spotify no deja reordenarlas, pero puedes tenerlas ordenadas por fecha real en una lista nueva (un toque)
 - **Crear lista** con tus canciones por género y/o años (p. ej. rock de los 80): eliges de qué listas salen, familias de
   géneros que se despliegan en subgéneros y un rango de años o décadas. Sin duplicados y por fecha real. Las canciones
@@ -286,10 +310,18 @@ released under the same licence, with its source code.
 - **Estadísticas**: mapa, años, décadas, artistas, solistas/grupos, géneros, ánimo, ritmo, tonalidades, popularidad,
   duración, artistas de nicho (oyentes en ListenBrainz), evolución mensual
 - **Resumen del año**: lo que añadiste cada año en historias a pantalla completa (toca para avanzar, mantén pulsado
-  para pausar): artistas nuevos, tu género, artista y canción del año, tu mes más fuerte, países y géneros nuevos y
-  tu perfil del año
+  para pausar): artistas nuevos, tu género, artista y canción del año, tus discos, tu mes más fuerte, países y géneros
+  nuevos y tu perfil del año. Con portadas de discos y fotos de artistas reales (de los enlaces públicos de Spotify, sin
+  cuenta) y un fragmento de 30 s de música en cada pantalla (botón para quitarla arriba). El cartel final se guarda como
+  imagen para compartir
+- **Tus escuchas**: importa los paquetes gratis de *Descargar tus datos* de Spotify (Cuenta → Privacidad) y verás lo que
+  escuchas de verdad: horas por año, mes, día y hora, canciones, artistas y discos que más escuchas, racha más larga,
+  descubrimientos, lo que más saltas, dónde escuchas, podcasts aparte y el cruce con tus listas (lo que escuchas mucho y
+  no tienes, lo que tienes y nunca suena). Sirven los tres paquetes (historial ampliado, datos de la cuenta; el técnico no
+  se usa). Solo se guarda lo necesario: nunca tu IP, tu dispositivo, tu correo ni tus pagos
 - **Historial** con deshacer, **copia de seguridad** y restaurar (también para pasar tus datos de un dispositivo a otro)
-- **Sincronizar PC ↔ móvil** por USB o **por Wi-Fi** en casa (con un código de un solo uso, todo cifrado). El zip
+- **Sincronizar PC ↔ móvil** por USB o **por Wi-Fi** en casa: el que conecta encuentra solo al otro y basta con un
+  código de un solo uso (todo cifrado). El zip
   de Exportify más nuevo pasa al otro lado, lo hayas importado en el dispositivo que sea
 - **Novedades**: tras actualizar, un resumen corto de los cambios ([CHANGELOG.md](CHANGELOG.md))
 - En el móvil, desliza a izquierda o derecha para cambiar de pestaña
@@ -354,8 +386,12 @@ para en 450 y ofrece **Seguir** al día siguiente; una lista grande muy desorden
 
 ### Privacidad
 
-- Sin cuentas, sin servidor, sin seguimiento. Chronify solo habla con Spotify (tu propia app), MusicBrainz,
-  ListenBrainz y GitHub (para avisar de versiones nuevas), directamente desde tu dispositivo.
+- Sin cuentas, sin servidor, sin seguimiento. Chronify solo habla con Spotify (tu propia app y sus enlaces públicos
+  para portadas y fotos), MusicBrainz, ListenBrainz, la búsqueda de iTunes (fragmentos de 30 s del resumen del año) y
+  GitHub (para avisar de versiones nuevas), directamente desde tu dispositivo. Solo se mandan ids o nombres de
+  canciones y artistas.
+- Tu historial de escuchas se importa en tu dispositivo y solo se guarda lo necesario para las estadísticas (sin IP,
+  dispositivo, correo ni pagos); el zip original no se guarda nunca.
 - Tus listas, ajustes, correcciones y sesión de Spotify no salen de tu dispositivo. La copia de seguridad los
   contiene: no la compartas.
 - Tus fechas, países corregidos y búsquedas de MusicBrainz no van en el repo ni en las versiones: solo en tus dispositivos.
@@ -403,7 +439,7 @@ La web se publica en GitHub Pages con `.github/workflows/web.yml` en cada releas
 
 [Pyodide](https://pyodide.org) (MPL-2.0) · mapa de [Natural Earth](https://www.naturalearthdata.com) (dominio público) ·
 fechas y artistas de [MusicBrainz](https://musicbrainz.org) (CC0) · oyentes de [ListenBrainz](https://listenbrainz.org) ·
-exportación de listas con [Exportify](https://exportify.app). Sin relación con Spotify.
+fragmentos de 30 s de la búsqueda de iTunes · exportación de listas con [Exportify](https://exportify.app). Sin relación con Spotify.
 
 ### Licencia
 
